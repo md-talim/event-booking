@@ -11,6 +11,8 @@
     "test:watch": "npm run test:watch --workspace backend",
     "test:coverage": "npm run test:coverage --workspace backend",
     "db:migrate": "npm run db:migrate --workspace backend",
+    "db:rollback": "npm run db:rollback --workspace backend",
+    "db:status": "npm run db:status --workspace backend",
     "db:seed": "npm run db:seed --workspace backend",
     "typecheck": "npm run typecheck --workspace backend"
   },
