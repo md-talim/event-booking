@@ -1,0 +1,24 @@
+{
+  "name": "event-booking",
+  "private": true,
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "npm run dev --workspace backend",
+    "build": "npm run build --workspace backend",
+    "start": "npm run start --workspace backend",
+    "test": "npm run test --workspace backend",
+    "test:watch": "npm run test:watch --workspace backend",
+    "test:coverage": "npm run test:coverage --workspace backend",
+    "db:migrate": "npm run db:migrate --workspace backend",
+    "db:seed": "npm run db:seed --workspace backend",
+    "typecheck": "npm run typecheck --workspace backend"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "keywords": [],
+  "author": "Md. Talim",
+  "license": "ISC"
+}

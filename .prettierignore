@@ -1,0 +1,7 @@
+node_modules/
+dist/
+/frontend/build/
+coverage/
+.vite/
+.cache/
+package-lock.json
