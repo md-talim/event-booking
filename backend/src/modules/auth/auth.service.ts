@@ -19,7 +19,7 @@ export async function loginUser({ email, password }: LoginInput) {
     throw new Error("JWT_SECRET must be set");
   }
 
-  return jwt.sign({}, secret, {
+  return jwt.sign({ role: user.role }, secret, {
     subject: user.id,
     expiresIn: "1h",
     algorithm: "HS256",

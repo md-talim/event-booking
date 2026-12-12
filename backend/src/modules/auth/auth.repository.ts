@@ -12,6 +12,12 @@ type RegisteredUser = {
   email: string;
 };
 
+type ExistingUser = {
+  id: string;
+  password_hash: string;
+  role: "user" | "admin";
+};
+
 export async function insertUser(user: NewUser): Promise<RegisteredUser> {
   const { rows } = await pool.query<RegisteredUser>(
     `INSERT INTO users (name, email, password_hash)
@@ -24,8 +30,8 @@ export async function insertUser(user: NewUser): Promise<RegisteredUser> {
 }
 
 export async function findUserByEmail(email: string) {
-  const { rows } = await pool.query<{ id: string; password_hash: string }>(
-    "SELECT id, password_hash FROM users WHERE email = $1",
+  const { rows } = await pool.query<ExistingUser>(
+    "SELECT id, password_hash, role FROM users WHERE email = $1",
     [email],
   );
 
