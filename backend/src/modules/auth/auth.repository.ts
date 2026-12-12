@@ -22,3 +22,12 @@ export async function insertUser(user: NewUser): Promise<RegisteredUser> {
 
   return rows[0];
 }
+
+export async function findUserByEmail(email: string) {
+  const { rows } = await pool.query<{ id: string; password_hash: string }>(
+    "SELECT id, password_hash FROM users WHERE email = $1",
+    [email],
+  );
+
+  return rows[0] ?? null;
+}
