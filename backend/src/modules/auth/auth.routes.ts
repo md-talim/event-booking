@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { loginSchema, registerSchema } from "./auth.model";
+import { DuplicateEmailError } from "./auth.repository";
 import { loginUser, registerUser } from "./auth.service";
 
 const authRouter = Router();
@@ -11,8 +12,16 @@ authRouter.post("/register", async (req, res) => {
     return;
   }
 
-  const user = await registerUser(result.data);
-  res.status(201).json(user);
+  try {
+    const user = await registerUser(result.data);
+    res.status(201).json(user);
+  } catch (error) {
+    if (error instanceof DuplicateEmailError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
 });
 
 authRouter.post("/login", async (req, res) => {

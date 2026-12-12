@@ -53,6 +53,17 @@ describe("POST /api/auth/register", () => {
     expect(await bcrypt.compare(password, rows[0]!.password_hash)).toBe(true);
   });
 
+  it("rejects registration with an email that is already registered", async () => {
+    const details = { name: "Talim", email, password };
+
+    await request(app).post("/api/auth/register").send(details).expect(201);
+
+    await request(app)
+      .post("/api/auth/register")
+      .send(details)
+      .expect(409, { error: "Email is already registered" });
+  });
+
   it("rejects a short password", async () => {
     await request(app)
       .post("/api/auth/register")
