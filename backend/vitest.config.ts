@@ -1,0 +1,10 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    env: {
+      DATABASE_URL:
+        "postgres://event_booking:event_booking@127.0.0.1:5433/event_booking_test?sslmode=disable",
+    },
+  },
+});
