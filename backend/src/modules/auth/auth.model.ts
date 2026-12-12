@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const registerSchema = z.object({
+export const registerSchema = z.strictObject({
   name: z
     .string()
     .trim()
@@ -24,10 +24,11 @@ export const registerSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-export const loginSchema = z.object({
+export const loginSchema = z.strictObject({
   email: z.email(),
   password: z
     .string()
+    .min(1, "Password is required")
     .refine(
       (password) => Buffer.byteLength(password, "utf8") <= 72,
       "Password must fit within bcrypt's 72-byte limit",

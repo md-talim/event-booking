@@ -92,4 +92,32 @@ describe("POST /api/auth/login", () => {
       expect(claims.exp - claims.iat).toBe(3600);
     },
   );
+
+  it("returns the same 401 for a wrong password and an unknown email", async () => {
+    const wrongPassword = await request(app)
+      .post("/api/auth/login")
+      .send({ email, password: "wrong-password" })
+      .expect(401);
+
+    const unknownEmail = await request(app)
+      .post("/api/auth/login")
+      .send({ email: `unknown-${randomUUID()}@example.com`, password })
+      .expect(401);
+
+    expect(wrongPassword.body).toEqual({ error: "Invalid email or password" });
+    expect(unknownEmail.body).toEqual(wrongPassword.body);
+  });
+
+  it.each([
+    { label: "missing email", body: { password } },
+    { label: "missing password", body: { email } },
+    { label: "malformed email", body: { email: "not-an-email", password } },
+    { label: "empty password", body: { email, password: "" } },
+    { label: "unexpected role", body: { email, password, role: "admin" } },
+  ])("rejects $label with 400", async ({ body }) => {
+    await request(app)
+      .post("/api/auth/login")
+      .send(body)
+      .expect(400, { error: "Invalid login details" });
+  });
 });
