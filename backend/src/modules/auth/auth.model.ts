@@ -1,11 +1,21 @@
 import { z } from "zod";
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (name) => [...name].length <= 100,
+      "Name must be at most 100 characters",
+    ),
   email: z.email(),
   password: z
     .string()
-    .min(1)
+    .refine(
+      (password) => [...password].length >= 8,
+      "Password must be at least 8 characters",
+    )
     .refine(
       (password) => Buffer.byteLength(password, "utf8") <= 72,
       "Password must fit within bcrypt's 72-byte limit",
