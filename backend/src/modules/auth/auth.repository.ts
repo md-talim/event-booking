@@ -1,4 +1,4 @@
-import { pool } from "../../db/pool";
+import { pool } from "@/db/pool";
 
 type NewUser = {
   name: string;

@@ -1,6 +1,6 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { app } from "../src/app";
+import { app } from "@/app";
 
 describe("POST /api/auth/register", () => {
   it("registers a user with valid details", async () => {
