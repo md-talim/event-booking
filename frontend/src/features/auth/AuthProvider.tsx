@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useState,
   useRef,
   useEffect,
@@ -35,45 +36,56 @@ export function useAuth() {
 }
 
 // Claims drive navigation only. Express verifies the signature and permissions.
-function readSession(token: string): Session {
+function decodeTokenPayload(token: string): Record<string, unknown> {
   const parts = token.split(".");
-  if (parts.length !== 3 || parts.some((part) => !part))
+  if (parts.length !== 3 || parts.some((part) => !part)) {
     throw new Error("Invalid token");
+  }
 
-  const { sub, role, exp } = JSON.parse(
-    atob(parts[1].replaceAll("-", "+").replaceAll("_", "/")),
-  );
+  const payload = parts[1].replaceAll("-", "+").replaceAll("_", "/");
+  return JSON.parse(atob(payload));
+}
 
-  if (
-    typeof sub !== "string" ||
-    !sub ||
-    !["user", "admin"].includes(role) ||
-    !Number.isSafeInteger(exp) ||
-    exp * 1000 <= Date.now()
-  ) {
+function validateClaims({
+  sub,
+  role,
+  exp,
+}: Record<string, unknown>): Omit<Session, "token"> {
+  if (typeof sub !== "string" || !sub) throw new Error("Invalid session");
+  if (role !== "user" && role !== "admin") throw new Error("Invalid session");
+  if (typeof exp !== "number" || !Number.isSafeInteger(exp)) {
     throw new Error("Invalid session");
   }
 
-  return { token, id: sub, role, expiresAt: exp * 1000 };
+  const expiresAt = exp * 1000;
+  if (expiresAt <= Date.now()) throw new Error("Invalid session");
+  return { id: sub, role, expiresAt };
+}
+
+function readSession(token: string): Session {
+  const claims = decodeTokenPayload(token);
+  return { token, ...validateClaims(claims) };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
-  // Ignore callbacks from requests started before a session change.
-  const current = useRef<Session | null>(null);
+  const currentSessionRef = useRef<Session | null>(null);
 
-  function replaceSession(next: Session | null) {
-    current.current = next;
-    client.clear();
-    setSession(next);
-  }
+  const replaceSession = useCallback(
+    (next: Session | null) => {
+      currentSessionRef.current = next;
+      client.clear();
+      setSession(next);
+    },
+    [client],
+  );
 
-  function logout() {
+  const logout = useCallback(() => {
     replaceSession(null);
     navigate("/login", { replace: true });
-  }
+  }, [replaceSession, navigate]);
 
   useEffect(() => {
     if (!session) return;
@@ -82,29 +94,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       Math.max(0, session.expiresAt - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [session]);
+  }, [session, logout]);
 
   async function authenticatedRequest<T>(
     path: string,
     options?: Omit<RequestOptions, "token">,
   ) {
-    if (
-      !session ||
-      session !== current.current ||
-      session.expiresAt <= Date.now()
-    ) {
-      if (session && session === current.current) logout();
+    if (!session || session !== currentSessionRef.current) {
       throw new ApiError(401, "Unauthorized");
     }
+
+    if (session.expiresAt <= Date.now()) {
+      logout();
+      throw new ApiError(401, "Unauthorized");
+    }
+
     try {
       return await request<T>(path, { ...options, token: session.token });
     } catch (error) {
-      if (
-        error instanceof ApiError &&
-        error.status === 401 &&
-        session === current.current
-      )
-        logout();
+      const unauthorized = error instanceof ApiError && error.status === 401;
+      if (unauthorized && session === currentSessionRef.current) logout();
       throw error;
     }
   }
