@@ -2,12 +2,28 @@ import { DatabaseError } from "pg";
 import { pool } from "@/db/pool";
 import type { EventInput } from "./events.model";
 
-type CreatedEvent = Omit<EventInput, "startsAt"> & {
+type EventRow = Omit<EventInput, "startsAt"> & {
   id: string;
   startsAt: Date;
   createdAt: Date;
   updatedAt: Date;
 };
+
+const eventColumns = `id, code, name, venue, category,
+  starts_at AS "startsAt", ticket_price AS "ticketPrice",
+  available_seats AS "availableSeats",
+  created_at AS "createdAt", updated_at AS "updatedAt"`;
+
+export async function listUpcomingEvents(): Promise<EventRow[]> {
+  const { rows } = await pool.query<EventRow>(
+    `SELECT ${eventColumns}
+     FROM events
+     WHERE deleted_at IS NULL AND starts_at >= NOW()
+     ORDER BY starts_at ASC`,
+  );
+
+  return rows;
+}
 
 export class DuplicateEventCodeError extends Error {
   constructor(cause: DatabaseError) {
@@ -16,16 +32,13 @@ export class DuplicateEventCodeError extends Error {
   }
 }
 
-export async function insertEvent(event: EventInput): Promise<CreatedEvent> {
+export async function insertEvent(event: EventInput): Promise<EventRow> {
   try {
-    const { rows } = await pool.query<CreatedEvent>(
+    const { rows } = await pool.query<EventRow>(
       `INSERT INTO events
          (code, name, venue, category, starts_at, ticket_price, available_seats)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, code, name, venue, category,
-                 starts_at AS "startsAt", ticket_price AS "ticketPrice",
-                 available_seats AS "availableSeats",
-                 created_at AS "createdAt", updated_at AS "updatedAt"`,
+       RETURNING ${eventColumns}`,
       [
         event.code,
         event.name,

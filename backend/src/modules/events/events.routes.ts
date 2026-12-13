@@ -1,9 +1,14 @@
 import { authenticate, requireAdmin } from "@/modules/auth/auth.middleware";
 import { Router } from "express";
 import { createEventSchema } from "./events.model";
-import { DuplicateEventCodeError, insertEvent } from "./events.repository";
+import { DuplicateEventCodeError, insertEvent, listUpcomingEvents } from "./events.repository";
 
 const eventsRouter = Router();
+
+eventsRouter.get("/", authenticate, async (_req, res) => {
+  const events = await listUpcomingEvents();
+  res.json({ events });
+});
 
 eventsRouter.post("/", authenticate, requireAdmin, async (req, res) => {
   const result = createEventSchema.safeParse(req.body);
