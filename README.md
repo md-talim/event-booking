@@ -8,12 +8,65 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] User registration and login
 - [x] JWT issuance and duplicate email handling
 - [x] Registration and login tests
-- [ ] Authentication and admin authorization middleware
-- [ ] Event management and search
-- [ ] Ticket booking and cancellation
+- [x] Authentication and admin authorization middleware
+- [x] Event management and search
+- [x] Ticket booking and cancellation
 - [ ] React frontend
 
-#### API
+## Getting started
+
+Use Node.js 22.12+ (22.x) or 24.x, npm and Docker with Compose v2. Run the commands below from the repository root.
+
+### Start the backend
+
+Install dependencies using the backend lockfile and start PostgreSQL 17.
+
+```sh
+npm ci --prefix backend
+docker compose up -d --wait postgres
+```
+
+Create `backend/.env` with the following settings. Generate a local JWT secret with `node -p "require('node:crypto').randomBytes(32).toString('hex')"` and replace the placeholder.
+
+```dotenv
+DATABASE_URL=postgres://event_booking:event_booking@127.0.0.1:5432/event_booking?sslmode=disable
+JWT_SECRET=replace-with-generated-secret
+```
+
+Apply the migrations and start the API at `http://localhost:3000`.
+
+```sh
+npm run db:migrate
+npm run dev
+```
+
+### Get a token
+
+In another terminal, register a local user once and log in.
+
+```sh
+curl http://localhost:3000/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Demo User","email":"demo@example.com","password":"local-demo-only"}'
+
+curl http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@example.com","password":"local-demo-only"}'
+```
+
+Copy the `token` from the login response for the [search example](#search-events). A fresh database has no events. To create one, follow the [admin setup](#design-decisions-and-trade-offs), log in as the admin and use `POST /api/events`.
+
+### Run the tests
+
+Integration tests use a separate PostgreSQL database on port 5433. It runs in memory, so rerun the migration each time you restart the test container.
+
+```sh
+docker compose --profile test up -d --wait postgres-test
+DATABASE_URL="postgres://event_booking:event_booking@127.0.0.1:5433/event_booking_test?sslmode=disable" npm run db:migrate
+npm test
+```
+
+## API
 
 All event and booking endpoints require a JWT in the `Authorization: Bearer <token>` header.
 
@@ -22,6 +75,7 @@ All event and booking endpoints require a JWT in the `Authorization: Bearer <tok
 | POST   | `/api/auth/register`        | Register a regular user                                           |
 | POST   | `/api/auth/login`           | Authenticate a user and issue a JWT                               |
 | GET    | `/api/events`               | List upcoming events in start time order                          |
+| GET    | `/api/events/search`        | [Search events](#search-events) by text, start time and price     |
 | POST   | `/api/events`               | Create a new event (admin only)                                   |
 | PUT    | `/api/events/:id`           | Replace editable event fields (admin only)                        |
 | DELETE | `/api/events/:id`           | Soft-delete an event (admin only, 204 No Content)                 |
@@ -30,7 +84,33 @@ All event and booking endpoints require a JWT in the `Authorization: Bearer <tok
 | GET    | `/api/bookings/me`          | List your bookings, including cancellations, newest first         |
 | POST   | `/api/bookings/:id/cancel`  | Cancel your booking before the event starts and restore its seats |
 
-#### Design decisions and trade-offs
+### Search events
+
+Both regular users and admins can search. For example, find upcoming events with “developer” in the name and “delhi” in the venue, priced from ₹100 to ₹500.
+
+```sh
+curl --get http://localhost:3000/api/events/search \
+  -H 'Authorization: Bearer <token>' \
+  --data-urlencode 'name=developer' \
+  --data-urlencode 'venue=delhi' \
+  --data-urlencode 'minPrice=10000' \
+  --data-urlencode 'maxPrice=50000'
+```
+
+All filters are optional. An event must match every supplied filter. Omit unused fields.
+
+| Parameter              | Matching rule                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `name`, `venue`        | Case-insensitive substring. `%` and `_` match literally.                                                             |
+| `category`             | Case-insensitive exact match.                                                                                        |
+| `startDate`, `endDate` | Inclusive bounds on the event start time. Use ISO 8601 timestamps with a timezone, e.g. `2027-01-15T10:00:00+05:30`. |
+| `minPrice`, `maxPrice` | Inclusive ticket prices in paise, from 0 to 2,147,483,647. Use `maxPrice=0` for free events.                         |
+
+With no filters, search returns the same `{ "events": [...] }` response as `GET /api/events`. Results include sold-out events, exclude past and deleted events, and appear in ascending start time order. If nothing matches, the API returns HTTP 200 with `{ "events": [] }`.
+
+Empty, repeated, unsupported or invalid parameters and inverted ranges return HTTP 400 with `{ "error": "Invalid search parameters" }`.
+
+## Design decisions and trade-offs
 
 - **Access control.** The application assumes a single organization with role-based access control. All administrators can manage all events, regardless of who created them. Only the booking owner may cancel a booking. Multi-tenancy and event-level ownership are outside the current scope.
 - **Stateless authentication:** Login issues a signed JWT rather than creating a server-side session. This keeps authentication simple, but immediate token revocation and refresh tokens are outside the current scope; access tokens should expire.
