@@ -132,4 +132,57 @@ describe("GET /api/bookings/me", () => {
       expect.objectContaining({ id: older, status: "cancelled", cancelledAt }),
     ]);
   });
+
+  it("includes the associated event details", async () => {
+    const id = await addBooking();
+    await listBookings().expect(200, {
+      bookings: [
+        {
+          id,
+          userId,
+          eventId: event.id,
+          tickets: 2,
+          totalPrice: 99800,
+          status: "confirmed",
+          bookedAt: "2026-01-01T09:00:00.000Z",
+          cancelledAt: null,
+          event: {
+            name: event.name,
+            code: event.code,
+            venue: event.venue,
+            category: event.category,
+            startsAt: event.startsAt.toISOString(),
+          },
+        },
+      ],
+    });
+  });
+
+  it("keeps bookings for past events", async () => {
+    const id = await addBooking();
+    await pool.query(
+      "UPDATE events SET starts_at = NOW() - INTERVAL '1 day' WHERE id = $1",
+      [event.id],
+    );
+    const { body } = await listBookings().expect(200);
+    expect(body.bookings).toEqual([expect.objectContaining({ id })]);
+  });
+
+  it("keeps bookings for soft-deleted events", async () => {
+    const id = await addBooking();
+    await pool.query("UPDATE events SET deleted_at = NOW() WHERE id = $1", [
+      event.id,
+    ]);
+    const { body } = await listBookings().expect(200);
+    expect(body.bookings).toEqual([expect.objectContaining({ id })]);
+  });
+
+  it("preserves the original total when the ticket price changes", async () => {
+    await addBooking();
+    await pool.query("UPDATE events SET ticket_price = 79900 WHERE id = $1", [
+      event.id,
+    ]);
+    const { body } = await listBookings().expect(200);
+    expect(body.bookings[0].totalPrice).toBe(99800);
+  });
 });

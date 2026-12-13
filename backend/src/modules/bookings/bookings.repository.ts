@@ -73,6 +73,11 @@ async function createBooking(
 }
 
 type BookingRow = {
+  name: string;
+  code: string;
+  venue: string;
+  category: string;
+  startsAt: Date;
   id: string;
   userId: string;
   eventId: string;
@@ -85,12 +90,14 @@ type BookingRow = {
 
 export async function listUserBookings(userId: string) {
   const { rows } = await pool.query<BookingRow>(
-    `SELECT id, user_id AS "userId", event_id AS "eventId",
-            ticket_count AS tickets, total_price AS "totalPrice", status,
-            booked_at AS "bookedAt", cancelled_at AS "cancelledAt"
-     FROM bookings
-     WHERE user_id = $1
-     ORDER BY booked_at DESC`,
+    `SELECT b.id, b.user_id AS "userId", b.event_id AS "eventId",
+            b.ticket_count AS tickets, b.total_price AS "totalPrice", b.status,
+            b.booked_at AS "bookedAt", b.cancelled_at AS "cancelledAt",
+            e.name, e.code, e.venue, e.category, e.starts_at AS "startsAt"
+     FROM bookings b
+     INNER JOIN events e ON e.id = b.event_id
+     WHERE b.user_id = $1
+     ORDER BY b.booked_at DESC`,
     [userId],
   );
 
@@ -99,6 +106,11 @@ export async function listUserBookings(userId: string) {
     if (!Number.isSafeInteger(totalPrice)) {
       throw new RangeError("Booking total exceeds the safe integer range");
     }
-    return { ...row, totalPrice };
+    const { name, code, venue, category, startsAt, ...booking } = row;
+    return {
+      ...booking,
+      totalPrice,
+      event: { name, code, venue, category, startsAt },
+    };
   });
 }
