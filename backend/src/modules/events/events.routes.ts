@@ -63,7 +63,7 @@ eventsRouter.post(
   },
 );
 
-eventsRouter.get("/", authenticate, async (_req, res) => {
+eventsRouter.get(["/", "/search"], authenticate, async (_req, res) => {
   const events = await listUpcomingEvents();
   res.json({ events });
 });
