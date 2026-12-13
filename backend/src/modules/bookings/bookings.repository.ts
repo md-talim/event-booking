@@ -24,6 +24,13 @@ export async function bookTickets(
     throw new RangeError("Booking total exceeds the safe integer range");
   }
 
+  await pool.query(
+    `UPDATE events
+     SET available_seats = available_seats - $1, updated_at = NOW()
+     WHERE id = $2`,
+    [tickets, eventId],
+  );
+
   const result = await pool.query<{
     id: string;
     status: string;
