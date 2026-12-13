@@ -1,26 +1,83 @@
 import { app } from "@/app";
+import { pool } from "@/db/pool";
+import { insertUser } from "@/modules/auth/auth.repository";
+import { insertEvent } from "@/modules/events/events.repository";
 import jwt from "jsonwebtoken";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { describe, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 
 describe("POST /api/events/:id/book", () => {
-  it("rejects unauthenticated booking requests", async () => {
-    await request(app)
-      .post(`/api/events/${randomUUID()}/book`)
-      .send({ tickets: 2 })
-      .expect(401, { error: "Authentication required" });
+  let userId: string;
+  let event: Awaited<ReturnType<typeof insertEvent>>;
+
+  beforeAll(async () => {
+    const { rows } = await pool.query("SELECT current_database() AS database");
+    expect(rows[0].database).toBe("event_booking_test");
+
+    const user = await insertUser({
+      name: "Ticket Buyer",
+      email: `${randomUUID()}@example.com`,
+      passwordHash: "unused",
+    });
+    userId = user.id;
   });
 
-  function book(id = randomUUID()) {
-    const token = jwt.sign({ role: "user" }, process.env.JWT_SECRET!, {
-      subject: randomUUID(),
+  beforeEach(async () => {
+    event = await insertEvent({
+      code: randomUUID(),
+      name: "Developer Conference",
+      venue: "New Delhi",
+      category: "conference",
+      startsAt: new Date(Date.now() + 86400000).toISOString(),
+      ticketPrice: 49900,
+      availableSeats: 5,
+    });
+  });
+
+  afterEach(async () => {
+    if (event) await pool.query("DELETE FROM events WHERE id = $1", [event.id]);
+  });
+
+  afterAll(async () => {
+    if (userId) await pool.query("DELETE FROM users WHERE id = $1", [userId]);
+    await pool.end();
+  });
+
+  async function availableSeats() {
+    const { rows } = await pool.query(
+      "SELECT available_seats FROM events WHERE id = $1",
+      [event.id],
+    );
+    return rows[0].available_seats;
+  }
+
+  function book(id: string = event.id, subject = userId) {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error("Set JWT_SECRET in the Vitest config");
+    const token = jwt.sign({ role: "user" }, secret, {
+      subject,
       expiresIn: "1h",
     });
     return request(app)
       .post(`/api/events/${id}/book`)
       .auth(token, { type: "bearer" });
   }
+
+  it("rejects unauthenticated booking requests", async () => {
+    await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .send({ tickets: 2 })
+      .expect(401, { error: "Authentication required" });
+  });
 
   it("rejects malformed event IDs", async () => {
     await book("invalid")
@@ -50,4 +107,35 @@ describe("POST /api/events/:id/book", () => {
         .expect(400);
     },
   );
+
+  it("rejects missing events", async () => {
+    await book(randomUUID())
+      .send({ tickets: 1 })
+      .expect(404, { error: "Event not found" });
+  });
+
+  it("rejects deleted events", async () => {
+    await pool.query("UPDATE events SET deleted_at = NOW() WHERE id = $1", [
+      event.id,
+    ]);
+    await book().send({ tickets: 1 }).expect(404, { error: "Event not found" });
+    expect(await availableSeats()).toBe(5);
+  });
+
+  it("rejects events that have started", async () => {
+    await pool.query("UPDATE events SET starts_at = NOW() WHERE id = $1", [
+      event.id,
+    ]);
+    await book()
+      .send({ tickets: 1 })
+      .expect(409, { error: "Cannot book an event that has already started" });
+    expect(await availableSeats()).toBe(5);
+  });
+
+  it("rejects requests exceeding available seats", async () => {
+    await book()
+      .send({ tickets: 6 })
+      .expect(409, { error: "Not enough seats available" });
+    expect(await availableSeats()).toBe(5);
+  });
 });
