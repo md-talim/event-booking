@@ -84,6 +84,17 @@ export async function updateEvent(
   }
 }
 
+export async function softDeleteEvent(id: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    `UPDATE events
+     SET deleted_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND deleted_at IS NULL`,
+    [id],
+  );
+
+  return rowCount === 1;
+}
+
 function mapEventError(error: unknown) {
   if (
     error instanceof DatabaseError &&

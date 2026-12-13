@@ -15,11 +15,13 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 
 #### API
 
-| Method | Endpoint             | Description                         |
-| ------ | -------------------- | ----------------------------------- |
-| POST   | `/api/auth/register` | Register a regular user             |
-| POST   | `/api/auth/login`    | Authenticate a user and issue a JWT |
-| PUT    | `/api/events/:id`    | Replace editable event fields (admin only) |
+| Method | Endpoint             | Description                                       |
+| ------ | -------------------- | ------------------------------------------------- |
+| POST   | `/api/auth/register` | Register a regular user                           |
+| POST   | `/api/auth/login`    | Authenticate a user and issue a JWT               |
+| POST   | `/api/events`        | Create a new event (admin only)                   |
+| PUT    | `/api/events/:id`    | Replace editable event fields (admin only)        |
+| DELETE | `/api/events/:id`    | Soft-delete an event (admin only, 204 No Content) |
 
 #### Design decisions and trade-offs
 

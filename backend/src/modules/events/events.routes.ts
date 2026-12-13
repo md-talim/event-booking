@@ -6,6 +6,7 @@ import {
   DuplicateEventCodeError,
   insertEvent,
   listUpcomingEvents,
+  softDeleteEvent,
   updateEvent,
 } from "./events.repository";
 
@@ -42,6 +43,22 @@ eventsRouter.put("/:id", authenticate, requireAdmin, async (req, res) => {
   }
 
   res.json({ event });
+});
+
+eventsRouter.delete("/:id", authenticate, requireAdmin, async (req, res) => {
+  const id = z.uuid().safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: "Invalid event ID" });
+    return;
+  }
+
+  const deleted = await softDeleteEvent(id.data);
+  if (!deleted) {
+    res.status(404).json({ error: "Event not found" });
+    return;
+  }
+
+  res.status(204).end();
 });
 
 const handleEventError: ErrorRequestHandler = (error, _req, res, next) => {
