@@ -16,9 +16,39 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 
 ## Getting started
 
-Use Node.js 22.12+ (22.x) or 24.x, npm and Docker with Compose v2. Run the commands below from the repository root.
+### One-command startup with Docker
 
-### Start the backend
+Install Docker with Compose v2 or newer and start the Docker daemon. From the
+repository root, run:
+
+```sh
+docker compose up --build -d --wait
+```
+
+Open [Event Booking](http://localhost:5173) and register an account. Compose
+starts PostgreSQL 17, applies pending migrations, starts the Express API on
+port 3000 and serves the React build on port 5173. Nginx forwards `/api`
+requests to Express. No host Node.js installation or environment file is needed.
+
+This setup is for local use. The API generates a fresh JWT secret on each
+start unless you supply `JWT_SECRET` to Compose. Restarting with a new secret
+invalidates existing tokens. The default localhost ports can be overridden
+with `WEB_PORT`, `API_PORT` and `POSTGRES_PORT`.
+
+A fresh database has no events. [Create an administrator](#create-an-administrator)
+to add your first event.
+
+Use `docker compose logs -f` to inspect startup and `docker compose down` to
+stop the stack. The database persists in the same named volume used by the
+npm workflow. Rerun the startup command after changing application code.
+
+### npm fallback for development
+
+Use Node.js 22.12+ (22.x) or 24.x, npm and Docker Compose for PostgreSQL.
+If the full Docker stack is running, stop it with `docker compose down` first
+to release the application ports. Run the commands from the repository root.
+
+#### Start the backend
 
 Install dependencies using the backend lockfile and start PostgreSQL 17.
 
@@ -41,7 +71,7 @@ npm run db:migrate
 npm run dev
 ```
 
-### Start the frontend
+#### Start the frontend
 
 Run these commands from the repository root in a separate terminal.
 
@@ -83,6 +113,44 @@ Serve `frontend/dist` at the site root. With the default API base, forward
 `/api/*` to Express without stripping the prefix. Fall back to `index.html`
 for client routes such as `/events` so direct visits and refreshes work.
 
+### Create an administrator
+
+Run the seed command once per administrator after starting the database and
+applying migrations. Choose an email that has never been registered. The seed
+command will not promote an existing user. Replace the example credentials
+below and use a unique password of at least 8 characters.
+
+#### Using Docker
+
+With the stack running, run this command from the repository root:
+
+```sh
+docker compose exec \
+  -e ADMIN_EMAIL=admin@example.com \
+  -e ADMIN_NAME=Admin \
+  -e ADMIN_PASSWORD=change-this-password \
+  backend npm run db:seed
+```
+
+#### Using npm
+
+Add these values to `backend/.env` alongside `DATABASE_URL` and `JWT_SECRET`:
+
+```dotenv
+ADMIN_EMAIL=admin@example.com
+ADMIN_NAME=Admin
+ADMIN_PASSWORD=change-this-password
+```
+
+From the repository root, run:
+
+```sh
+npm run db:seed
+```
+
+With either method, wait for `Admin user created`, then sign in through the
+regular login page and open **Manage events**.
+
 ### Get a token
 
 In another terminal, register a local user once and log in.
@@ -97,7 +165,7 @@ curl http://localhost:3000/api/auth/login \
   -d '{"email":"demo@example.com","password":"local-demo-only"}'
 ```
 
-Copy the `token` from the login response for the [search example](#search-events). A fresh database has no events. To create one, follow the [admin setup](#design-decisions-and-trade-offs), log in as the admin and use `POST /api/events`.
+Copy the `token` from the login response for the [search example](#search-events). A fresh database has no events. To create one, follow the [admin setup](#create-an-administrator), log in as the admin and use `POST /api/events`.
 
 ### Run the tests
 
@@ -157,7 +225,7 @@ Empty, repeated, unsupported or invalid parameters and inverted ranges return HT
 
 - **Access control.** The application assumes a single organization with role-based access control. All administrators can manage all events, regardless of who created them. Only the booking owner may cancel a booking. Multi-tenancy and event-level ownership are outside the current scope.
 - **Stateless authentication:** Login issues a signed JWT rather than creating a server-side session. This keeps authentication simple, but immediate token revocation and refresh tokens are outside the current scope; access tokens should expire.
-- **Roles.** Public registration creates regular users only. To create an admin account, set `ADMIN_USERNAME` to the admin’s email, set `ADMIN_PASSWORD` and `ADMIN_NAME`, then run `npm run db:seed` from the repository root.
+- **Roles.** Public registration creates regular users only. See [Create an administrator](#create-an-administrator) for admin access.
 - **Duplicate emails:** PostgreSQL enforces email uniqueness, including concurrent registration attempts. The API returns 409 Conflict with a clear message for duplicates instead of exposing database errors.
 - **Account enumeration:** Login returns a generic invalid-credentials error for both unknown emails and incorrect passwords. Registration deliberately provides explicit duplicate-email feedback for usability, which still reveals whether an email is registered. Email verification and stronger enumeration protection are outside the current scope.
 - **Password storage:** Passwords are hashed with bcrypt and are not returned in API responses.
