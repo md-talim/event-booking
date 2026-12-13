@@ -1,6 +1,6 @@
 const MAX_PAISE = 2147483647;
 
-function parsePrice(value: string) {
+export function parsePrice(value: string) {
   if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) {
     throw new Error(
       "Enter a non-negative price with up to two decimal places.",

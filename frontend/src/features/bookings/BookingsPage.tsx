@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { Dialog, primaryButton } from "@/components/ui/Dialog";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { formatDate, formatPrice, useHasStarted } from "@/features/events/eventDetails";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
-import { useAuth } from "../auth/AuthProvider";
-import { formatDate, formatPrice, useHasStarted } from "../events/eventDetails";
 import { useBookingMutation, type PersonalBooking } from "./booking";
-import { Dialog, primaryButton } from "./Dialog";
 
 export function BookingsPage() {
   const { authenticatedRequest } = useAuth();

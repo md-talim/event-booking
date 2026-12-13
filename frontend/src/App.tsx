@@ -1,3 +1,4 @@
+import { AdminEvents } from "@/features/admin/AdminEvents";
 import { BookingsPage } from "@/features/bookings/BookingsPage";
 import { AuthPage } from "@/features/auth/AuthPage";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -43,7 +44,7 @@ export function App() {
           path="admin/events"
           element={
             user?.role === "admin" ? (
-              <h1>Manage events</h1>
+              <AdminEvents />
             ) : (
               <Navigate to={user ? "/events" : "/login"} replace />
             )

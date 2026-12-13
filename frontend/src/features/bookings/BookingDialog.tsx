@@ -1,9 +1,9 @@
+import { Dialog, primaryButton } from "@/components/ui/Dialog";
+import type { EventSummary } from "@/features/events/EventCard";
+import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Minus, Plus } from "lucide-react";
-import type { EventSummary } from "../events/EventCard";
-import { formatPrice, formatDate, useHasStarted } from "../events/eventDetails";
-import { Dialog, primaryButton } from "./Dialog";
+import { formatDate, formatPrice, useHasStarted } from "@/features/events/eventDetails";
 import { useBookingMutation } from "./booking";
 
 export function BookingDialog({

@@ -15,7 +15,7 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] Frontend registration, login and role-based navigation
 - [x] Event discovery and search
 - [x] Ticket booking and personal booking management
-- [ ] Admin management screens
+- [x] Admin event management
 
 ## Getting started
 
@@ -64,7 +64,11 @@ expand Filters for venue, category, dates and prices. Dates use the browser’s
 local time zone and include the entire selected end day. Enter prices in
 rupees with up to two decimal places. Book tickets from an event card.
 Visit `/bookings` to review original totals and cancel confirmed bookings before the event starts.
-Admins can also access the page shell at `/admin/events`.
+Administrators can create, edit, add seats to and delete events at `/admin/events`.
+The management list uses `GET /api/events`, so only upcoming, non-deleted
+events appear. Saving a start time in the past removes the event from this list.
+Deletion hides an event and prevents new bookings. Existing bookings remain
+visible to their owners and the deleted event code remains reserved.
 
 The client defaults to `/api`. Vite proxies that path to
 `http://localhost:3000` during development. To override the API base, copy

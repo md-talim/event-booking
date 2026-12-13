@@ -52,20 +52,6 @@ afterEach(() => {
 });
 
 function setup(path = "/events") {
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.open = true;
-      },
-    },
-    close: {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.open = false;
-      },
-    },
-  });
   vi.stubEnv("VITE_API_URL", "/api");
   vi.stubGlobal("fetch", http);
 
