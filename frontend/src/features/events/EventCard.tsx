@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import "./artwork.css";
+import { formatDate, formatPrice, useHasStarted } from "./eventDetails";
 
 export type EventSummary = {
   id: string;
@@ -11,21 +11,6 @@ export type EventSummary = {
   ticketPrice: number;
   availableSeats: number;
 };
-
-const priceFormat = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-});
-const dateFormat = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const timeFormat = new Intl.DateTimeFormat("en-IN", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
 
 function artwork(category: string) {
   const key = category.trim().toLowerCase();
@@ -40,25 +25,11 @@ function artwork(category: string) {
   return ["record", "track", "stage", "tiles"][sum % 4];
 }
 
-function BookingAction({
-  startsAt,
-  soldOut,
-}: {
-  startsAt: number;
-  soldOut: boolean;
-}) {
-  const [notice, setNotice] = useState(false);
-  const [now, setNow] = useState(Date.now);
-  const started = startsAt <= now;
-  useEffect(() => {
-    if (started || soldOut) return;
-    // Recheck distant dates within the browser timeout limit.
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.min(startsAt - Date.now(), 2147483647),
-    );
-    return () => clearTimeout(timer);
-  }, [now, startsAt, soldOut, started]);
+type CardProps = { event: EventSummary; onBook: () => void };
+
+function BookingAction({ event, onBook }: CardProps) {
+  const soldOut = event.availableSeats === 0;
+  const started = useHasStarted(event.startsAt);
   if (soldOut || started)
     return (
       <button
@@ -71,24 +42,18 @@ function BookingAction({
   return (
     <div className="text-right">
       <button
-        onClick={() => setNotice(true)}
+        onClick={onBook}
         className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-bold text-primary hover:bg-primary hover:text-white"
       >
         Book tickets <ArrowUpRight aria-hidden size={16} />
       </button>
-      {notice && (
-        <p role="status" className="mt-2 text-sm">
-          Booking isn’t available yet.
-        </p>
-      )}
     </div>
   );
 }
 
-export function EventCard({ event }: { event: EventSummary }) {
-  const date = new Date(event.startsAt);
+export function EventCard({ event, onBook }: CardProps) {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-primary/20 bg-surface text-primary [overflow-wrap:anywhere]">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-primary/20 bg-surface text-primary wrap-anywhere">
       <div className="relative isolate flex min-h-28 items-start p-4">
         <div aria-hidden className={"event-art " + artwork(event.category)} />
         <span className="rounded-full bg-background px-3 py-1 text-xs font-bold">
@@ -106,7 +71,7 @@ export function EventCard({ event }: { event: EventSummary }) {
               size={16}
               className="shrink-0 text-primary"
             />
-            {dateFormat.format(date)} · {timeFormat.format(date)}
+            {formatDate(event.startsAt)}
           </time>
           <p className="flex items-center gap-2">
             <MapPin aria-hidden size={16} className="shrink-0 text-primary" />
@@ -116,17 +81,14 @@ export function EventCard({ event }: { event: EventSummary }) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-primary/15 pt-4">
           <div>
             <p className="text-lg font-bold">
-              {priceFormat.format(event.ticketPrice / 100)}
+              {formatPrice(event.ticketPrice)}
             </p>
             <p className="text-xs">
               {event.availableSeats}{" "}
               {event.availableSeats === 1 ? "seat" : "seats"} available
             </p>
           </div>
-          <BookingAction
-            startsAt={date.getTime()}
-            soldOut={event.availableSeats === 0}
-          />
+          <BookingAction event={event} onBook={onBook} />
         </div>
       </div>
     </article>

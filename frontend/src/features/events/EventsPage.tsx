@@ -1,3 +1,4 @@
+import { BookingDialog } from "../bookings/BookingDialog";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -27,7 +28,44 @@ function EventResults({ search }: { search: string }) {
     retry: false,
   });
 
-  if (isPending) return <p role="status">Loading events…</p>;
+  const [selected, setSelected] = useState<EventSummary | null>(null);
+  const current = data?.events.find((event) => event.id === selected?.id);
+  return (
+    <>
+      {selected && (
+        <BookingDialog
+          event={current ?? selected}
+          unavailable={!current}
+          onClose={() => setSelected(null)}
+        />
+      )}
+      <Results
+        pending={isPending}
+        error={error}
+        retry={() => refetch()}
+        events={data?.events ?? []}
+        search={search}
+        onBook={setSelected}
+      />
+    </>
+  );
+}
+function Results({
+  pending,
+  error,
+  retry,
+  events,
+  search,
+  onBook,
+}: {
+  pending: boolean;
+  error: Error | null;
+  retry: () => void;
+  events: EventSummary[];
+  search: string;
+  onBook: (event: EventSummary) => void;
+}) {
+  if (pending) return <p role="status">Loading events…</p>;
 
   if (error)
     return (
@@ -35,14 +73,14 @@ function EventResults({ search }: { search: string }) {
         <p>Couldn’t load events. {error.message}</p>
         <button
           className="mt-3 cursor-pointer font-bold underline"
-          onClick={() => refetch()}
+          onClick={retry}
         >
           Retry
         </button>
       </div>
     );
 
-  if (!data.events.length)
+  if (!events.length)
     return (
       <div
         role="status"
@@ -61,9 +99,9 @@ function EventResults({ search }: { search: string }) {
 
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {data.events.map((event) => (
+      {events.map((event) => (
         <li className="min-w-0" key={event.id}>
-          <EventCard event={event} />
+          <EventCard event={event} onBook={() => onBook(event)} />
         </li>
       ))}
     </ul>

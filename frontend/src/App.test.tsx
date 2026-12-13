@@ -6,7 +6,9 @@ import { App } from "./App";
 import { AuthProvider, useAuth } from "@/features/auth/AuthProvider";
 
 const id = "492ae7b9-9bdf-4a18-bcff-3857973c862b";
+
 const credentials = { email: "alex@example.com", password: "password1" };
+
 function jwt(role = "user", seconds = 3600) {
   const encode = (value: unknown) =>
     btoa(JSON.stringify(value))
@@ -14,13 +16,16 @@ function jwt(role = "user", seconds = 3600) {
       .replaceAll("+", "-")
       .replaceAll("/", "_");
   const iat = Math.floor(Date.now() / 1000);
+
   return [
     encode({ alg: "HS256", typ: "JWT" }),
     encode({ sub: id, role, iat, exp: iat + seconds }),
     "test",
   ].join(".");
 }
+
 const fetchMock = vi.fn<typeof fetch>();
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -77,6 +82,7 @@ function submit(register = false) {
     }),
   );
 }
+
 async function login(token = jwt()) {
   fetchMock.mockResolvedValueOnce(Response.json({ token }));
   submit();
@@ -84,11 +90,12 @@ async function login(token = jwt()) {
   expect(screen.getByTestId("path")).toHaveTextContent("/events");
 }
 
-it.each(["/", "/events", "/admin/events"])(
+it.each(["/", "/events", "/bookings", "/admin/events"])(
   "redirects signed-out visitors from %s",
   async (path) => {
     setup(path);
     await screen.findByRole("heading", { name: "Log in" });
+
     expect(screen.getByTestId("path")).toHaveTextContent("/login");
   },
 );

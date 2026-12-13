@@ -14,7 +14,8 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] React frontend setup and design foundation
 - [x] Frontend registration, login and role-based navigation
 - [x] Event discovery and search
-- [ ] Booking and admin management screens
+- [x] Ticket booking and personal booking management
+- [ ] Admin management screens
 
 ## Getting started
 
@@ -61,7 +62,8 @@ for protected API calls. The server checks permissions on each request.
 Signed-in users can browse upcoming events at `/events`. Search by name or
 expand Filters for venue, category, dates and prices. Dates use the browser’s
 local time zone and include the entire selected end day. Enter prices in
-rupees with up to two decimal places. Booking is pending implementation.
+rupees with up to two decimal places. Book tickets from an event card.
+Visit `/bookings` to review original totals and cancel confirmed bookings before the event starts.
 Admins can also access the page shell at `/admin/events`.
 
 The client defaults to `/api`. Vite proxies that path to

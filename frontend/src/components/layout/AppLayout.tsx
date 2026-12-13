@@ -29,6 +29,12 @@ export function AppLayout() {
             >
               <CalendarDays size={17} aria-hidden /> Events
             </NavLink>
+            <NavLink
+              to="/bookings"
+              className="rounded-full px-3 py-2 hover:bg-mint aria-[current=page]:bg-accent"
+            >
+              My bookings
+            </NavLink>
             {user.role === "admin" && (
               <NavLink
                 className="rounded-full px-3 py-2 hover:bg-mint aria-[current=page]:bg-accent"

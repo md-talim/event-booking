@@ -1,3 +1,4 @@
+import { BookingsPage } from "@/features/bookings/BookingsPage";
 import { AuthPage } from "@/features/auth/AuthPage";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Link, Navigate, Route, Routes } from "react-router";
@@ -10,6 +11,10 @@ export function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<Navigate to="/events" replace />} />
+        <Route
+          path="bookings"
+          element={user ? <BookingsPage /> : <Navigate to="/login" replace />}
+        />
         <Route
           path="login"
           element={
