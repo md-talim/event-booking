@@ -1,11 +1,32 @@
 import { pool } from "@/db/pool";
+import type { PoolClient } from "pg";
 
 export async function bookTickets(
   eventId: string,
   userId: string,
   tickets: number,
 ) {
-  const { rows } = await pool.query<{
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const booking = await createBooking(client, eventId, userId, tickets);
+    await client.query("COMMIT");
+    return booking;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function createBooking(
+  client: PoolClient,
+  eventId: string,
+  userId: string,
+  tickets: number,
+) {
+  const { rows } = await client.query<{
     started: boolean;
     available_seats: number;
     ticket_price: number;
@@ -24,14 +45,14 @@ export async function bookTickets(
     throw new RangeError("Booking total exceeds the safe integer range");
   }
 
-  await pool.query(
+  await client.query(
     `UPDATE events
      SET available_seats = available_seats - $1, updated_at = NOW()
      WHERE id = $2`,
     [tickets, eventId],
   );
 
-  const result = await pool.query<{
+  const result = await client.query<{
     id: string;
     status: string;
     bookedAt: Date;
