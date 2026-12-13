@@ -2,32 +2,17 @@
 
 A full-stack event ticket booking system built as part of the Incubyte Software Craftsperson assessment, using TypeScript, Express, PostgreSQL and React.
 
-[Get started](#getting-started) · [AI usage](#my-ai-usage) · [API](#api)
-
-#### Current status
-
-- [x] PostgreSQL schema and migrations
-- [x] User registration and login
-- [x] JWT issuance and duplicate email handling
-- [x] Registration and login tests
-- [x] Authentication and admin authorization middleware
-- [x] Event management and search
-- [x] Ticket booking and cancellation
-- [x] React frontend setup and design foundation
-- [x] Frontend registration, login and role-based navigation
-- [x] Event discovery and search
-- [x] Ticket booking and personal booking management
-- [x] Admin event management
+[Get started](#getting-started) · [API](#api) · [My AI usage](#my-ai-usage)
 
 ## Screenshots
 
-| Discover events | Manage events |
-| :---: | :---: |
-| ![Discover events](./assets/discover-events.png) | ![Manage events](./assets/manage-events.png) |
+|                 Discover events                  |               My bookings                |
+| :----------------------------------------------: | :--------------------------------------: |
+| ![Discover events](./assets/discover-events.png) | ![My bookings](./assets/my-bookings.png) |
 
-| Edit event | My bookings |
-| :---: | :---: |
-| ![Edit event](./assets/edit-event.png) | ![My bookings](./assets/my-bookings.png) |
+|          Manage events (Admin only)          |        Edit event (Admin only)         |
+| :------------------------------------------: | :------------------------------------: |
+| ![Manage events](./assets/manage-events.png) | ![Edit event](./assets/edit-event.png) |
 
 ## Getting started
 
@@ -179,8 +164,40 @@ Empty, repeated, unsupported or invalid parameters and inverted ranges return HT
 
 ## My AI Usage
 
-I implemented registration, login, JWT authentication and most of the event management APIs myself. I used OpenAI Codex to help with project setup, handling duplicate emails, listing and updating events, and implementing the booking APIs.
+I used ChatGPT as a thought partner for discussing architecture, database design,
+security considerations, and test scenarios, and Codex as a coding assistant for
+project setup and implementation.
 
-For bookings, I wrote down the request and response formats, the error cases and what I wanted to test. I asked Codex to write the tests, run them to see why they failed, and then implement the behavior. I've kept some of my [prompts](./prompts) in the repo.
+I personally implemented user registration, login, JWT authentication, and most
+of the event management APIs. Codex assisted with project configuration, duplicate-email
+handling, event listing and updating, and the booking APIs and their associated tests.
 
-Where did this help the most? Testing concurrent requests. In one run, seven out of eight requests to cancel the same booking succeeded. We were already using a transaction, but multiple requests could read the booking as confirmed before any of them updated it. Locking the row with `SELECT ... FOR UPDATE` fixed that. Codex saved me time writing the test setup, and I could see exactly why the transaction alone wasn't enough.
+For AI-assisted features, I defined the requirements, expected API contracts, and test
+scenarios before implementation. I reviewed the generated code, ran tests, and
+investigated unexpected behavior rather than accepting AI-generated solutions blindly.
+
+For example, while testing concurrent booking cancellations, I encountered a race condition
+where only seven out of eight operations succeeded. Investigating the issue led to the
+use of PostgreSQL row-level locking with SELECT ... FOR UPDATE.
+
+My approach is to use AI to accelerate development and explore solutions,
+not to replace engineering judgment, understanding, or testing. I take responsibility
+for the code I submit, whether written manually or with AI assistance.
+
+I am providing the AI interaction histories and attribution in accordance with the
+assessment's AI usage requirements.
+
+## Current status
+
+- [x] PostgreSQL schema and migrations
+- [x] User registration and login
+- [x] JWT issuance and duplicate email handling
+- [x] Registration and login tests
+- [x] Authentication and admin authorization middleware
+- [x] Event management and search
+- [x] Ticket booking and cancellation
+- [x] React frontend setup and design foundation
+- [x] Frontend registration, login and role-based navigation
+- [x] Event discovery and search
+- [x] Ticket booking and personal booking management
+- [x] Admin event management
