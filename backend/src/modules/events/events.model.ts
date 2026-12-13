@@ -17,3 +17,7 @@ export const updateEventSchema = createEventSchema.omit({
 });
 
 export type EventUpdate = z.infer<typeof updateEventSchema>;
+
+export const addSeatsSchema = z.strictObject({
+  seats: z.int32().positive(),
+});

@@ -22,6 +22,7 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 | POST   | `/api/events`        | Create a new event (admin only)                   |
 | PUT    | `/api/events/:id`    | Replace editable event fields (admin only)        |
 | DELETE | `/api/events/:id`    | Soft-delete an event (admin only, 204 No Content) |
+| POST   | `/api/events/:id/add-seats` | Add seats before the event starts (admin only) |
 
 #### Design decisions and trade-offs
 

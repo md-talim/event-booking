@@ -106,3 +106,27 @@ function mapEventError(error: unknown) {
 
   return error;
 }
+
+export async function addSeats(
+  id: string,
+  seats: number,
+): Promise<EventRow | "started" | "overflow" | undefined> {
+  const { rows } = await pool.query<EventRow>(
+    `UPDATE events
+     SET available_seats = available_seats + $1, updated_at = NOW()
+     WHERE id = $2 AND deleted_at IS NULL AND starts_at > NOW()
+       AND available_seats <= 2147483647 - $1
+     RETURNING ${eventColumns}`,
+    [seats, id],
+  );
+  if (rows[0]) return rows[0];
+
+  // Only query the reason after a failed increment.
+  const result = await pool.query<{ started: boolean }>(
+    `SELECT starts_at <= NOW() AS started FROM events
+     WHERE id = $1 AND deleted_at IS NULL`,
+    [id],
+  );
+  if (!result.rows[0]) return undefined;
+  return result.rows[0].started ? "started" : "overflow";
+}

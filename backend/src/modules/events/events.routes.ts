@@ -1,8 +1,13 @@
 import { authenticate, requireAdmin } from "@/modules/auth/auth.middleware";
 import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
-import { createEventSchema, updateEventSchema } from "./events.model";
 import {
+  addSeatsSchema,
+  createEventSchema,
+  updateEventSchema,
+} from "./events.model";
+import {
+  addSeats,
   DuplicateEventCodeError,
   insertEvent,
   listUpcomingEvents,
@@ -27,6 +32,41 @@ eventsRouter.post("/", authenticate, requireAdmin, async (req, res) => {
   const event = await insertEvent(result.data);
   res.status(201).json({ event });
 });
+
+eventsRouter.post(
+  "/:id/add-seats",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (!id.success) {
+      res.status(400).json({ error: "Invalid event ID" });
+      return;
+    }
+
+    const result = addSeatsSchema.safeParse(req.body);
+    if (!result.success) {
+      res.status(400).json({ error: "Expected a positive integer for seats" });
+      return;
+    }
+
+    const event = await addSeats(id.data, result.data.seats);
+    if (!event) {
+      res.status(404).json({ error: "Event not found" });
+      return;
+    }
+    if (event === "started") {
+      res.status(409).json({ error: "Event has already started" });
+      return;
+    }
+    if (event === "overflow") {
+      res.status(409).json({ error: "Seat count exceeds the maximum" });
+      return;
+    }
+
+    res.json({ event });
+  },
+);
 
 eventsRouter.put("/:id", authenticate, requireAdmin, async (req, res) => {
   const id = z.uuid().safeParse(req.params.id);
