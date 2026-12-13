@@ -193,4 +193,15 @@ describe("POST /api/events/:id/book", () => {
       .expect(409, { error: "Not enough seats available" });
     expect(await availableSeats()).toBe(0);
   });
+
+  it("rolls back the seat deduction if the booking insert fails", async () => {
+    // A valid token for a missing user violates the booking foreign key.
+    await book(event.id, randomUUID()).send({ tickets: 2 }).expect(500);
+    expect(await availableSeats()).toBe(5);
+    const { rows } = await pool.query(
+      "SELECT id FROM bookings WHERE event_id = $1",
+      [event.id],
+    );
+    expect(rows).toEqual([]);
+  });
 });
