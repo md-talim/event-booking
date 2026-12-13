@@ -35,8 +35,10 @@ start unless you supply `JWT_SECRET` to Compose. Restarting with a new secret
 invalidates existing tokens. The default localhost ports can be overridden
 with `WEB_PORT`, `API_PORT` and `POSTGRES_PORT`.
 
-A fresh database has no events. [Create an administrator](#create-an-administrator)
-to add your first event.
+A fresh database has no events. For a quick demo, run
+`docker compose exec backend npm run db:seed:events` and refresh the events page.
+See [Add sample events](#add-sample-events) or [create an administrator](#create-an-administrator)
+to manage events yourself.
 
 Use `docker compose logs -f` to inspect startup and `docker compose down` to
 stop the stack. The database persists in the same named volume used by the
@@ -113,6 +115,33 @@ Serve `frontend/dist` at the site root. With the default API base, forward
 `/api/*` to Express without stripping the prefix. Fall back to `index.html`
 for client routes such as `/events` so direct visits and refreshes work.
 
+### Add sample events
+
+This optional local demo adds 12 events starting 5 to 28 days after insertion.
+No administrator account is required. After startup and migrations, run one
+of these commands from the repository root.
+
+**Docker Compose**
+
+```sh
+docker compose exec backend npm run db:seed:events
+```
+
+**npm** (uses the database configured in `backend/.env`)
+
+```sh
+npm run db:seed:events
+```
+
+Sign in with a regular account and open **Events**. Set the maximum price to
+₹0 to find free events, try booking the last three seats in **Introduction to
+Pottery**, or check the sold-out state on **Acoustic Under the Stars**.
+
+The command inserts sample rows directly into PostgreSQL and reports how many
+were added. It skips existing event codes, including past and soft-deleted
+events. Running it again preserves dates, seat counts, edits and bookings.
+It never runs automatically on startup.
+
 ### Create an administrator
 
 Run the seed command once per administrator after starting the database and
@@ -165,7 +194,7 @@ curl http://localhost:3000/api/auth/login \
   -d '{"email":"demo@example.com","password":"local-demo-only"}'
 ```
 
-Copy the `token` from the login response for the [search example](#search-events). A fresh database has no events. To create one, follow the [admin setup](#create-an-administrator), log in as the admin and use `POST /api/events`.
+Copy the `token` from the login response for the [search example](#search-events). [Add sample events](#add-sample-events) to try the search, or [create an administrator](#create-an-administrator) to add your own.
 
 ### Run the tests
 

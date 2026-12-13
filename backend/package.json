@@ -14,6 +14,7 @@
     "db:rollback": "dbmate --migrations-dir ./migrations --no-dump-schema rollback",
     "db:status": "dbmate --migrations-dir ./migrations status",
     "db:seed": "tsx src/db/seed.ts",
+    "db:seed:events": "tsx src/db/seed-events.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "keywords": [],
