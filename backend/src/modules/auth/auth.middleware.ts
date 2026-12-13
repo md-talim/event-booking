@@ -4,11 +4,14 @@ import { tokenPayloaddSchema } from "./auth.model";
 
 export function createAuthenticate(message = "Unauthorized"): RequestHandler {
   return (req, res, next) => {
+    const unauthorized = () => {
+      res.status(401).json({ error: message });
+    };
+
     const authorization = req.get("Authorization");
     const match = authorization?.match(/^Bearer +(\S+)$/i);
     if (!match) {
-      res.status(401).json({ error: message });
-      return;
+      return unauthorized();
     }
 
     const secret = process.env.JWT_SECRET;
@@ -25,8 +28,7 @@ export function createAuthenticate(message = "Unauthorized"): RequestHandler {
 
       const result = tokenPayloaddSchema.safeParse(payload);
       if (!result.success) {
-        res.status(401).json({ error: message });
-        return;
+        return unauthorized();
       }
 
       req.user = {
@@ -35,8 +37,7 @@ export function createAuthenticate(message = "Unauthorized"): RequestHandler {
       };
     } catch (error) {
       if (error instanceof jwt.JsonWebTokenError) {
-        res.status(401).json({ error: message });
-        return;
+        return unauthorized();
       }
 
       throw error;
