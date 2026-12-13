@@ -6,10 +6,16 @@ export async function bookTickets(
   userId: string,
   tickets: number,
 ) {
+  return inTransaction((client) =>
+    createBooking(client, eventId, userId, tickets),
+  );
+}
+
+async function inTransaction<T>(run: (client: PoolClient) => Promise<T>) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const booking = await createBooking(client, eventId, userId, tickets);
+    const booking = await run(client);
     await client.query("COMMIT");
     return booking;
   } catch (error) {
@@ -72,12 +78,15 @@ async function createBooking(
   return { ...result.rows[0], userId, eventId, tickets, totalPrice };
 }
 
-type BookingRow = {
+type BookingWithEventRow = BookingRow & {
   name: string;
   code: string;
   venue: string;
   category: string;
   startsAt: Date;
+};
+
+type BookingRow = {
   id: string;
   userId: string;
   eventId: string;
@@ -89,7 +98,7 @@ type BookingRow = {
 };
 
 export async function listUserBookings(userId: string) {
-  const { rows } = await pool.query<BookingRow>(
+  const { rows } = await pool.query<BookingWithEventRow>(
     `SELECT b.id, b.user_id AS "userId", b.event_id AS "eventId",
             b.ticket_count AS tickets, b.total_price AS "totalPrice", b.status,
             b.booked_at AS "bookedAt", b.cancelled_at AS "cancelledAt",
@@ -102,15 +111,61 @@ export async function listUserBookings(userId: string) {
   );
 
   return rows.map((row) => {
-    const totalPrice = Number(row.totalPrice);
-    if (!Number.isSafeInteger(totalPrice)) {
-      throw new RangeError("Booking total exceeds the safe integer range");
-    }
     const { name, code, venue, category, startsAt, ...booking } = row;
     return {
-      ...booking,
-      totalPrice,
+      ...toBooking(booking),
       event: { name, code, venue, category, startsAt },
     };
+  });
+}
+
+function toBooking(row: BookingRow) {
+  const totalPrice = Number(row.totalPrice);
+  if (!Number.isSafeInteger(totalPrice)) {
+    throw new RangeError("Booking total exceeds the safe integer range");
+  }
+  return { ...row, totalPrice };
+}
+
+export async function cancelBooking(bookingId: string, userId: string) {
+  return inTransaction(async (client) => {
+    const { rows } = await client.query<{
+      user_id: string;
+      event_id: string;
+      status: string;
+    }>(
+      `SELECT user_id, event_id, status FROM bookings
+       WHERE id = $1`,
+      [bookingId],
+    );
+    const booking = rows[0];
+    if (!booking) return "missing";
+    if (booking.user_id !== userId) return "forbidden";
+    if (booking.status === "cancelled") return "cancelled";
+
+    const event = await client.query<{ started: boolean }>(
+      `SELECT starts_at <= clock_timestamp() AS started
+       FROM events WHERE id = $1`,
+      [booking.event_id],
+    );
+    if (event.rows[0].started) return "started";
+
+    const result = await client.query<BookingRow>(
+      `UPDATE bookings
+       SET status = 'cancelled', cancelled_at = clock_timestamp()
+       WHERE id = $1
+       RETURNING id, user_id AS "userId", event_id AS "eventId",
+                 ticket_count AS tickets, total_price AS "totalPrice", status,
+                 booked_at AS "bookedAt", cancelled_at AS "cancelledAt"`,
+      [bookingId],
+    );
+    const cancelled = toBooking(result.rows[0]);
+    await client.query(
+      `UPDATE events
+       SET available_seats = available_seats + $1, updated_at = clock_timestamp()
+       WHERE id = $2`,
+      [cancelled.tickets, cancelled.eventId],
+    );
+    return cancelled;
   });
 }
