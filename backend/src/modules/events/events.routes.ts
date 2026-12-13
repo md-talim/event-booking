@@ -1,7 +1,13 @@
 import { authenticate, requireAdmin } from "@/modules/auth/auth.middleware";
-import { Router } from "express";
-import { createEventSchema } from "./events.model";
-import { DuplicateEventCodeError, insertEvent, listUpcomingEvents } from "./events.repository";
+import { Router, type ErrorRequestHandler } from "express";
+import { z } from "zod";
+import { createEventSchema, updateEventSchema } from "./events.model";
+import {
+  DuplicateEventCodeError,
+  insertEvent,
+  listUpcomingEvents,
+  updateEvent,
+} from "./events.repository";
 
 const eventsRouter = Router();
 
@@ -17,17 +23,36 @@ eventsRouter.post("/", authenticate, requireAdmin, async (req, res) => {
     return;
   }
 
-  try {
-    const event = await insertEvent(result.data);
-    res.status(201).json({ event });
-  } catch (error) {
-    if (error instanceof DuplicateEventCodeError) {
-      res.status(409).json({ error: error.message });
-      return;
-    }
-
-    throw error;
-  }
+  const event = await insertEvent(result.data);
+  res.status(201).json({ event });
 });
+
+eventsRouter.put("/:id", authenticate, requireAdmin, async (req, res) => {
+  const id = z.uuid().safeParse(req.params.id);
+  const result = updateEventSchema.safeParse(req.body);
+  if (!id.success || !result.success) {
+    res.status(400).json({ error: "Invalid event details" });
+    return;
+  }
+
+  const event = await updateEvent(id.data, result.data);
+  if (!event) {
+    res.status(404).json({ error: "Event not found" });
+    return;
+  }
+
+  res.json({ event });
+});
+
+const handleEventError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error instanceof DuplicateEventCodeError) {
+    res.status(409).json({ error: error.message });
+    return;
+  }
+
+  next(error);
+};
+
+eventsRouter.use(handleEventError);
 
 export { eventsRouter };

@@ -1,6 +1,6 @@
-import { DatabaseError } from "pg";
 import { pool } from "@/db/pool";
-import type { EventInput } from "./events.model";
+import { DatabaseError } from "pg";
+import type { EventInput, EventUpdate } from "./events.model";
 
 type EventRow = Omit<EventInput, "startsAt"> & {
   id: string;
@@ -52,14 +52,46 @@ export async function insertEvent(event: EventInput): Promise<EventRow> {
 
     return rows[0];
   } catch (error) {
-    if (
-      error instanceof DatabaseError &&
-      error.code === "23505" &&
-      error.constraint === "events_code_key"
-    ) {
-      throw new DuplicateEventCodeError(error);
-    }
-
-    throw error;
+    throw mapEventError(error);
   }
+}
+
+export async function updateEvent(
+  id: string,
+  event: EventUpdate,
+): Promise<EventRow | undefined> {
+  try {
+    const { rows } = await pool.query<EventRow>(
+      `UPDATE events
+       SET code = $2, name = $3, venue = $4, category = $5,
+           starts_at = $6, ticket_price = $7, updated_at = NOW()
+       WHERE id = $1 AND deleted_at IS NULL
+       RETURNING ${eventColumns}`,
+      [
+        id,
+        event.code,
+        event.name,
+        event.venue,
+        event.category,
+        event.startsAt,
+        event.ticketPrice,
+      ],
+    );
+
+    return rows[0];
+  } catch (error) {
+    throw mapEventError(error);
+  }
+}
+
+function mapEventError(error: unknown) {
+  if (
+    error instanceof DatabaseError &&
+    error.code === "23505" &&
+    error.constraint === "events_code_key"
+  ) {
+    return new DuplicateEventCodeError(error);
+  }
+
+  return error;
 }
