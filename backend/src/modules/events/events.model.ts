@@ -28,16 +28,28 @@ function isOrderedRange(start: string, end: string) {
   return fraction(start) <= fraction(end);
 }
 
+const searchPriceSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(createEventSchema.shape.ticketPrice);
+
 export const searchEventsSchema = createEventSchema
   .pick({ name: true, venue: true, category: true })
   .extend({
     startDate: searchDateSchema,
     endDate: searchDateSchema,
+    minPrice: searchPriceSchema,
+    maxPrice: searchPriceSchema,
   })
   .partial()
   .refine(
     ({ startDate, endDate }) =>
       !startDate || !endDate || isOrderedRange(startDate, endDate),
+  )
+  .refine(
+    ({ minPrice, maxPrice }) =>
+      minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice,
   );
 
 export type EventSearchFilters = z.infer<typeof searchEventsSchema>;

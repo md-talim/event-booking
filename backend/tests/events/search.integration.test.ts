@@ -254,6 +254,98 @@ describe("GET /api/events/search", () => {
     });
   });
 
+  describe("price filters", () => {
+    it.each([
+      ["minimum only", { minPrice: 50000 }, [50000, 50001]],
+      ["maximum only", { maxPrice: 10000 }, [0, 10000]],
+      ["both boundaries", { minPrice: 10000, maxPrice: 50000 }, [10000, 50000]],
+      ["equal bounds", { minPrice: 10000, maxPrice: 10000 }, [10000]],
+      ["zero minimum", { minPrice: 0 }, [0, 10000, 50000, 50001]],
+      ["free events only", { maxPrice: 0 }, [0]],
+    ] as const)(
+      "filters prices in paise with %s",
+      async (_, filters, expected) => {
+        for (const [index, ticketPrice] of [0, 10000, 50000, 50001].entries()) {
+          await insertEvent({
+            code: randomUUID(),
+            name: "Developer Conference",
+            venue: "New Delhi",
+            category: "Technology",
+            startsAt: new Date(
+              Date.now() + (index + 1) * 86400000,
+            ).toISOString(),
+            ticketPrice,
+            availableSeats: 100,
+          });
+        }
+
+        const { body } = await search().query(filters).expect(200);
+        expect(body.events).toEqual(
+          expected.map((ticketPrice) =>
+            expect.objectContaining({ ticketPrice }),
+          ),
+        );
+      },
+    );
+
+    it.each([
+      { minPrice: "-1" },
+      { maxPrice: "1.5" },
+      { minPrice: "free" },
+      { maxPrice: "1e3" },
+      { minPrice: "" },
+      { maxPrice: " " },
+      { minPrice: "2147483648" },
+      { minPrice: "10", maxPrice: "2" },
+      { minPrice: "1", maxPrice: "0" },
+      { minPrice: ["1", "2"] },
+      { maxPrice: ["1", "2"] },
+    ])("rejects invalid price filters %j", async (filters) => {
+      await search()
+        .query(filters)
+        .expect(400, { error: "Invalid search parameters" });
+    });
+  });
+
+  it("requires all seven filters to match the same event", async () => {
+    const day = (days: number) =>
+      new Date(Date.now() + days * 86400000).toISOString();
+    const event = {
+      name: "Developer Conference",
+      venue: "New Delhi",
+      category: "Technology",
+      startsAt: day(3),
+      ticketPrice: 49900,
+      availableSeats: 0,
+    };
+    const fixtures = [
+      { code: "MATCH" },
+      { code: "NAME", name: "Design Workshop" },
+      { code: "VENUE", venue: "Mumbai" },
+      { code: "CATEGORY", category: "Technology Expo" },
+      { code: "EARLY", startsAt: day(1) },
+      { code: "LATE", startsAt: day(5) },
+      { code: "CHEAP", ticketPrice: 9999 },
+      { code: "EXPENSIVE", ticketPrice: 50001 },
+    ];
+    for (const fixture of fixtures) {
+      await insertEvent({ ...event, ...fixture });
+    }
+
+    const { body } = await search()
+      .query({
+        name: "developer",
+        venue: "delhi",
+        category: "technology",
+        startDate: day(2),
+        endDate: day(4),
+        minPrice: 10000,
+        maxPrice: 50000,
+      })
+      .expect(200);
+    expect(body.events).toEqual([expect.objectContaining({ code: "MATCH" })]);
+  });
+
   it.each([
     "name=",
     "venue=",

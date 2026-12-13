@@ -22,8 +22,8 @@ export async function listUpcomingEvents(
   filters: EventSearchFilters = {},
 ): Promise<EventRow[]> {
   const conditions = ["deleted_at IS NULL", "starts_at >= NOW()"];
-  const values: string[] = [];
-  const bind = (value: string) => `$${values.push(value)}`;
+  const values: (string | number)[] = [];
+  const bind = (value: string | number) => `$${values.push(value)}`;
 
   // strpos treats percent signs and underscores as literal characters.
   if (filters.name) {
@@ -40,6 +40,12 @@ export async function listUpcomingEvents(
   }
   if (filters.endDate) {
     conditions.push(`starts_at <= ${bind(filters.endDate)}`);
+  }
+  if (filters.minPrice !== undefined) {
+    conditions.push(`ticket_price >= ${bind(filters.minPrice)}`);
+  }
+  if (filters.maxPrice !== undefined) {
+    conditions.push(`ticket_price <= ${bind(filters.maxPrice)}`);
   }
 
   const { rows } = await pool.query<EventRow>(
