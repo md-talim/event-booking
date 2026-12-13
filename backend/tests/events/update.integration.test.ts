@@ -161,20 +161,15 @@ describe("PUT /api/events/:id", () => {
       .expect(400);
   });
 
-  it.each(["availableSeats", "id", "createdAt", "updatedAt", "deletedAt"])(
-    "rejects %s",
-    async (field) => {
-      await put(event.id)
-        .send({
-          ...update,
-          [field]:
-            field === "availableSeats"
-              ? 50
-              : field === "id"
-                ? randomUUID()
-                : event.createdAt,
-        })
-        .expect(400);
-    },
-  );
+  it.each([
+    { field: "availableSeats", value: 50 },
+    { field: "id", value: randomUUID() },
+    { field: "createdAt", value: "2026-12-13T06:00:00.000Z" },
+    { field: "updatedAt", value: "2026-12-13T07:00:00.000Z" },
+    { field: "deletedAt", value: "2026-12-13T08:00:00.000Z" },
+  ])("rejects $field", async ({ field, value }) => {
+    await put(event.id)
+      .send({ ...update, [field]: value })
+      .expect(400);
+  });
 });
