@@ -31,8 +31,14 @@ async function createBooking(
     available_seats: number;
     ticket_price: number;
   }>(
-    `SELECT starts_at <= NOW() AS started, available_seats, ticket_price
-     FROM events WHERE id = $1 AND deleted_at IS NULL`,
+    `WITH locked_event AS (
+       SELECT starts_at, available_seats, ticket_price
+       FROM events WHERE id = $1 AND deleted_at IS NULL
+       FOR UPDATE
+     )
+     SELECT starts_at <= clock_timestamp() AS started,
+            available_seats, ticket_price
+     FROM locked_event`,
     [eventId],
   );
   const event = rows[0];
@@ -47,7 +53,7 @@ async function createBooking(
 
   await client.query(
     `UPDATE events
-     SET available_seats = available_seats - $1, updated_at = NOW()
+     SET available_seats = available_seats - $1, updated_at = clock_timestamp()
      WHERE id = $2`,
     [tickets, eventId],
   );
