@@ -1,6 +1,10 @@
 import { pool } from "@/db/pool";
 import { DatabaseError } from "pg";
-import type { EventInput, EventUpdate } from "./events.model";
+import type {
+  EventInput,
+  EventSearchFilters,
+  EventUpdate,
+} from "./events.model";
 
 type EventRow = Omit<EventInput, "startsAt"> & {
   id: string;
@@ -14,12 +18,30 @@ const eventColumns = `id, code, name, venue, category,
   available_seats AS "availableSeats",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
-export async function listUpcomingEvents(): Promise<EventRow[]> {
+export async function listUpcomingEvents(
+  filters: EventSearchFilters = {},
+): Promise<EventRow[]> {
+  const conditions = ["deleted_at IS NULL", "starts_at >= NOW()"];
+  const values: string[] = [];
+  const bind = (value: string) => `$${values.push(value)}`;
+
+  // strpos treats percent signs and underscores as literal characters.
+  if (filters.name) {
+    conditions.push(`strpos(lower(name), lower(${bind(filters.name)})) > 0`);
+  }
+  if (filters.venue) {
+    conditions.push(`strpos(lower(venue), lower(${bind(filters.venue)})) > 0`);
+  }
+  if (filters.category) {
+    conditions.push(`lower(category) = lower(${bind(filters.category)})`);
+  }
+
   const { rows } = await pool.query<EventRow>(
     `SELECT ${eventColumns}
      FROM events
-     WHERE deleted_at IS NULL AND starts_at >= NOW()
+     WHERE ${conditions.join(" AND ")}
      ORDER BY starts_at ASC`,
+    values,
   );
 
   return rows;

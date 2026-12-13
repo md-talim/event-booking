@@ -93,4 +93,108 @@ describe("GET /api/events/search", () => {
       expect.objectContaining({ code: "LATER" }),
     ]);
   });
+
+  describe("text filters", () => {
+    beforeEach(async () => {
+      const event = {
+        name: "Developer Conference",
+        venue: "New Delhi",
+        category: "Technology",
+        ticketPrice: 49900,
+        availableSeats: 100,
+      };
+      const fixtures = [
+        { code: "DEV", availableSeats: 0 },
+        { code: "OTHER_NAME", name: "Design Workshop" },
+        { code: "OTHER_VENUE", venue: "Mumbai" },
+        { code: "OTHER_CATEGORY", category: "Technology Expo" },
+        { code: "LITERAL", name: "100% SQL", venue: "Hall_A" },
+      ];
+      for (const [index, fixture] of fixtures.entries()) {
+        await insertEvent({
+          ...event,
+          ...fixture,
+          startsAt: new Date(Date.now() + (index + 1) * 86400000).toISOString(),
+        });
+      }
+    });
+
+    it.each([
+      [
+        "exact name",
+        { name: "Developer Conference" },
+        ["DEV", "OTHER_VENUE", "OTHER_CATEGORY"],
+      ],
+      [
+        "partial name ignoring case",
+        { name: "vELop" },
+        ["DEV", "OTHER_VENUE", "OTHER_CATEGORY"],
+      ],
+      [
+        "partial venue ignoring case",
+        { venue: "  dEL  " },
+        ["DEV", "OTHER_NAME", "OTHER_CATEGORY"],
+      ],
+      [
+        "exact category ignoring case",
+        { category: "tECHnology" },
+        ["DEV", "OTHER_NAME", "OTHER_VENUE", "LITERAL"],
+      ],
+      [
+        "all supplied filters",
+        { name: "developer", venue: "delhi", category: "technology" },
+        ["DEV"],
+      ],
+      ["a literal percent sign", { name: "%" }, ["LITERAL"]],
+      ["a literal underscore", { venue: "_" }, ["LITERAL"]],
+    ] as const)("matches %s", async (_, filters, codes) => {
+      const { body } = await search().query(filters).expect(200);
+      expect(body.events).toEqual(
+        codes.map((code) => expect.objectContaining({ code })),
+      );
+    });
+
+    it("returns an empty array when no name matches", async () => {
+      await search().query({ name: "Nonexistent" }).expect(200, { events: [] });
+    });
+
+    it("matches SQL-like text literally and leaves all records unchanged", async () => {
+      const name = "' OR 1=1 --";
+      await pool.query(
+        "UPDATE pg_temp.events SET name = $1 WHERE code = 'DEV'",
+        [name],
+      );
+      const snapshot = async () =>
+        (await pool.query("SELECT * FROM pg_temp.events ORDER BY code")).rows;
+      const before = await snapshot();
+      const { body } = await search().query({ name }).expect(200);
+      expect(body.events).toEqual([
+        expect.objectContaining({ code: "DEV", name }),
+      ]);
+      expect(await snapshot()).toEqual(before);
+    });
+  });
+
+  it.each([
+    "name=",
+    "venue=",
+    "category=",
+    "name=%20%20",
+    "name=a&name=b",
+    "venue=a&venue=b",
+    "category=a&category=b",
+    "unknown=value",
+    "name=developer&sort=price",
+  ])("rejects invalid search parameters %s", async (query) => {
+    await search()
+      .query(query)
+      .expect(400, { error: "Invalid search parameters" });
+  });
+
+  it("keeps search validation separate from the listing endpoint", async () => {
+    await request(app)
+      .get("/api/events?unknown=value")
+      .auth(user, { type: "bearer" })
+      .expect(200, { events: [] });
+  });
 });

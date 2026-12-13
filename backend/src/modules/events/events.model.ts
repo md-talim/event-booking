@@ -12,6 +12,12 @@ export const createEventSchema = z.strictObject({
 
 export type EventInput = z.infer<typeof createEventSchema>;
 
+export const searchEventsSchema = createEventSchema
+  .pick({ name: true, venue: true, category: true })
+  .partial();
+
+export type EventSearchFilters = z.infer<typeof searchEventsSchema>;
+
 export const updateEventSchema = createEventSchema.omit({
   availableSeats: true,
 });

@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   addSeatsSchema,
   createEventSchema,
+  searchEventsSchema,
   updateEventSchema,
 } from "./events.model";
 import {
@@ -63,8 +64,16 @@ eventsRouter.post(
   },
 );
 
-eventsRouter.get(["/", "/search"], authenticate, async (_req, res) => {
-  const events = await listUpcomingEvents();
+eventsRouter.get(["/", "/search"], authenticate, async (req, res) => {
+  const result = searchEventsSchema.safeParse(
+    req.path === "/" ? {} : req.query,
+  );
+  if (!result.success) {
+    res.status(400).json({ error: "Invalid search parameters" });
+    return;
+  }
+
+  const events = await listUpcomingEvents(result.data);
   res.json({ events });
 });
 
