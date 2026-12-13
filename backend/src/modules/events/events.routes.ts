@@ -4,7 +4,7 @@ import {
   requireAdmin,
 } from "@/modules/auth/auth.middleware";
 import { bookTicketsSchema } from "@/modules/bookings/bookings.model";
-import { checkAvailability } from "@/modules/bookings/bookings.repository";
+import { bookTickets } from "@/modules/bookings/bookings.repository";
 import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import {
@@ -26,7 +26,7 @@ const eventsRouter = Router();
 eventsRouter.post(
   "/:id/book",
   createAuthenticate("Authentication required"),
-  async (req, res, next) => {
+  async (req, res) => {
     const id = z.uuid().safeParse(req.params.id);
     if (!id.success) {
       res.status(400).json({ error: "Invalid event ID" });
@@ -39,7 +39,11 @@ eventsRouter.post(
       return;
     }
 
-    const booking = await checkAvailability(id.data, result.data.tickets);
+    const booking = await bookTickets(
+      id.data,
+      req.user!.id,
+      result.data.tickets,
+    );
     if (booking === "missing") {
       res.status(404).json({ error: "Event not found" });
       return;
@@ -55,7 +59,7 @@ eventsRouter.post(
       return;
     }
 
-    next();
+    res.status(201).json({ booking });
   },
 );
 
