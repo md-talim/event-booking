@@ -11,7 +11,11 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] Authentication and admin authorization middleware
 - [x] Event management and search
 - [x] Ticket booking and cancellation
-- [ ] React frontend
+- [x] React frontend setup and design foundation
+- [x] Frontend registration, login and role-based navigation
+- [x] Event discovery and search
+- [x] Ticket booking and personal booking management
+- [x] Admin event management
 
 ## Getting started
 
@@ -39,6 +43,48 @@ Apply the migrations and start the API at `http://localhost:3000`.
 npm run db:migrate
 npm run dev
 ```
+
+### Start the frontend
+
+Run these commands from the repository root in a separate terminal.
+
+```sh
+npm ci --prefix frontend
+npm run dev:frontend
+```
+
+Open the URL printed by Vite (normally `http://localhost:5173`). Start the backend and
+database for registration and login. Create an account at `/register`, then
+sign in at `/login`. Sessions live in memory and end on refresh, logout, token
+expiry or a protected request returning 401. Use `useAuth().authenticatedRequest`
+for protected API calls. The server checks permissions on each request.
+
+Signed-in users can browse upcoming events at `/events`. Search by name or
+expand Filters for venue, category, dates and prices. Dates use the browser’s
+local time zone and include the entire selected end day. Enter prices in
+rupees with up to two decimal places. Book tickets from an event card.
+Visit `/bookings` to review original totals and cancel confirmed bookings before the event starts.
+Administrators can create, edit, add seats to and delete events at `/admin/events`.
+The management list uses `GET /api/events`, so only upcoming, non-deleted
+events appear. Saving a start time in the past removes the event from this list.
+Deletion hides an event and prevents new bookings. Existing bookings remain
+visible to their owners and the deleted event code remains reserved.
+
+The client defaults to `/api`. Vite proxies that path to
+`http://localhost:3000` during development. To override the API base, copy
+`frontend/.env.example` to `frontend/.env.local`, set `VITE_API_URL` including
+the API path, and restart Vite. This setting is public and embedded at build
+time. A separate API origin must allow browser requests from the frontend.
+
+```sh
+npm run test:frontend
+npm run typecheck:frontend
+npm run build:frontend
+```
+
+Serve `frontend/dist` at the site root. With the default API base, forward
+`/api/*` to Express without stripping the prefix. Fall back to `index.html`
+for client routes such as `/events` so direct visits and refreshes work.
 
 ### Get a token
 

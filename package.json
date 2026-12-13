@@ -14,7 +14,11 @@
     "db:rollback": "npm run db:rollback --workspace backend",
     "db:status": "npm run db:status --workspace backend",
     "db:seed": "npm run db:seed --workspace backend",
-    "typecheck": "npm run typecheck --workspace backend"
+    "typecheck": "npm run typecheck --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "build:frontend": "npm run build --workspace frontend",
+    "test:frontend": "npm run test --workspace frontend",
+    "typecheck:frontend": "npm run typecheck --workspace frontend"
   },
   "workspaces": [
     "backend",
