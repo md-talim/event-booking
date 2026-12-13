@@ -12,9 +12,33 @@ export const createEventSchema = z.strictObject({
 
 export type EventInput = z.infer<typeof createEventSchema>;
 
+// PostgreSQL rejects year zero and numeric offsets beyond 15:59.
+const searchDateSchema = createEventSchema.shape.startsAt.refine(
+  (value) =>
+    !value.startsWith("0000-") && !/[+-](1[6-9]|2\d):\d{2}$/.test(value),
+);
+
+function isOrderedRange(start: string, end: string) {
+  const difference = Date.parse(start) - Date.parse(end);
+  if (difference !== 0) return difference < 0;
+
+  // Date.parse drops sub-millisecond digits. Compare the full fractions on ties.
+  const fraction = (value: string) =>
+    value.match(/\.(\d+)/)?.[1].replace(/0+$/, "") ?? "";
+  return fraction(start) <= fraction(end);
+}
+
 export const searchEventsSchema = createEventSchema
   .pick({ name: true, venue: true, category: true })
-  .partial();
+  .extend({
+    startDate: searchDateSchema,
+    endDate: searchDateSchema,
+  })
+  .partial()
+  .refine(
+    ({ startDate, endDate }) =>
+      !startDate || !endDate || isOrderedRange(startDate, endDate),
+  );
 
 export type EventSearchFilters = z.infer<typeof searchEventsSchema>;
 

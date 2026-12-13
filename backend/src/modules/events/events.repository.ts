@@ -35,6 +35,12 @@ export async function listUpcomingEvents(
   if (filters.category) {
     conditions.push(`lower(category) = lower(${bind(filters.category)})`);
   }
+  if (filters.startDate) {
+    conditions.push(`starts_at >= ${bind(filters.startDate)}`);
+  }
+  if (filters.endDate) {
+    conditions.push(`starts_at <= ${bind(filters.endDate)}`);
+  }
 
   const { rows } = await pool.query<EventRow>(
     `SELECT ${eventColumns}

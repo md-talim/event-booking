@@ -175,6 +175,85 @@ describe("GET /api/events/search", () => {
     });
   });
 
+  describe("date filters", () => {
+    const year = new Date().getUTCFullYear() + 1;
+    const first = `${year}-01-01T09:00:00Z`;
+    const second = `${year}-01-02T09:00:00Z`;
+    const third = `${year}-01-03T09:00:00Z`;
+    const last = `${year}-01-04T09:00:00Z`;
+    const past = new Date(Date.now() - 86400000).toISOString();
+
+    it.each([
+      ["includes the lower bound alone", { startDate: third }, [third, last]],
+      ["includes the upper bound alone", { endDate: second }, [first, second]],
+      [
+        "includes both boundaries",
+        { startDate: second, endDate: third },
+        [second, third],
+      ],
+      [
+        "accepts equal bounds",
+        { startDate: second, endDate: second },
+        [second],
+      ],
+      [
+        "compares equivalent instants across offsets",
+        {
+          startDate: `${year}-01-02T14:30:00+05:30`,
+          endDate: second,
+        },
+        [second],
+      ],
+      [
+        "excludes past events inside the range",
+        { startDate: past, endDate: first },
+        [first],
+      ],
+    ] as const)("%s", async (_, filters, expected) => {
+      for (const startsAt of [past, last, third, second, first]) {
+        await insertEvent({
+          code: randomUUID(),
+          name: "Developer Conference",
+          venue: "New Delhi",
+          category: "conference",
+          ticketPrice: 49900,
+          availableSeats: 100,
+          startsAt,
+        });
+      }
+
+      const { body } = await search().query(filters).expect(200);
+      expect(body.events).toEqual(
+        expected.map((date) =>
+          expect.objectContaining({ startsAt: new Date(date).toISOString() }),
+        ),
+      );
+    });
+
+    it.each([
+      { startDate: "invalid" },
+      { endDate: "2027-02-30T12:00:00Z" },
+      { startDate: "2027-01-01" },
+      { endDate: "2027-01-01T12:00:00" },
+      { startDate: "" },
+      { endDate: "" },
+      { startDate: [first, second] },
+      { endDate: [second, third] },
+      { startDate: third, endDate: second },
+      {
+        startDate: "2027-01-01T12:00:00.000002Z",
+        endDate: "2027-01-01T12:00:00.000001Z",
+      },
+      { startDate: "2027-01-01T12:00:00+18:00" },
+      { endDate: "0000-01-01T12:00:00Z" },
+      { startDate: second, endDate: `${year}-01-02T10:00:00+02:00` },
+    ])("rejects invalid date filters %j", async (filters) => {
+      await search()
+        .query(filters)
+        .expect(400, { error: "Invalid search parameters" });
+    });
+  });
+
   it.each([
     "name=",
     "venue=",
