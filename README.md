@@ -2,6 +2,8 @@
 
 A full-stack event ticket booking system built as part of the Incubyte Software Craftsperson assessment, using TypeScript, Express, PostgreSQL and React.
 
+[Get started](#getting-started) · [AI usage](#my-ai-usage) · [API](#api)
+
 #### Current status
 
 - [x] PostgreSQL schema and migrations
@@ -16,6 +18,16 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] Event discovery and search
 - [x] Ticket booking and personal booking management
 - [x] Admin event management
+
+## Screenshots
+
+| Discover events | Manage events |
+| :---: | :---: |
+| ![Discover events](./assets/discover-events.png) | ![Manage events](./assets/manage-events.png) |
+
+| Edit event | My bookings |
+| :---: | :---: |
+| ![Edit event](./assets/edit-event.png) | ![My bookings](./assets/my-bookings.png) |
 
 ## Getting started
 
