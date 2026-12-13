@@ -36,3 +36,14 @@ export const loginSchema = z.strictObject({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const tokenPayloaddSchema = z.object({
+  sub: z.uuid(),
+  role: z.enum(["user", "admin"]),
+  exp: z.number().int(),
+});
+
+export type AuthenticatedUser = {
+  id: string;
+  role: z.infer<typeof tokenPayloaddSchema>["role"];
+};
