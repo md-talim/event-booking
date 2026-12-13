@@ -1,4 +1,8 @@
-import { authenticate, requireAdmin } from "@/modules/auth/auth.middleware";
+import {
+  authenticate,
+  createAuthenticate,
+  requireAdmin,
+} from "@/modules/auth/auth.middleware";
 import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import {
@@ -16,6 +20,8 @@ import {
 } from "./events.repository";
 
 const eventsRouter = Router();
+
+eventsRouter.post("/:id/book", createAuthenticate("Authentication required"));
 
 eventsRouter.get("/", authenticate, async (_req, res) => {
   const events = await listUpcomingEvents();
