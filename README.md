@@ -12,7 +12,8 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] Event management and search
 - [x] Ticket booking and cancellation
 - [x] React frontend setup and design foundation
-- [ ] Authentication and event booking screens
+- [x] Frontend registration, login and role-based navigation
+- [ ] Event discovery, booking and admin management screens
 
 ## Getting started
 
@@ -50,9 +51,14 @@ npm ci --prefix frontend
 npm run dev:frontend
 ```
 
-Open the URL printed by Vite (normally `http://localhost:5173`). The discovery
-shell works without a database or signed-in user. Event loading is deferred
-until authentication is available.
+Open the URL printed by Vite (normally `http://localhost:5173`). Start the backend and
+database for registration and login. Create an account at `/register`, then
+sign in at `/login`. Sessions live in memory and end on refresh, logout, token
+expiry or a protected request returning 401. Use `useAuth().authenticatedRequest`
+for protected API calls. The server checks permissions on each request.
+
+Signed-in users can visit `/events`. Admins can also access `/admin/events`.
+These routes currently provide the page shells only.
 
 The client defaults to `/api`. Vite proxies that path to
 `http://localhost:3000` during development. To override the API base, copy
