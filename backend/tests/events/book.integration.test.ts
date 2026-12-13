@@ -174,4 +174,23 @@ describe("POST /api/events/:id/book", () => {
     ]);
     expect(rows[0].booked_at.toISOString()).toBe(body.booking.bookedAt);
   });
+
+  it("allows a user to book again and deducts each purchase", async () => {
+    const first = await book().send({ tickets: 2 }).expect(201);
+    expect(await availableSeats()).toBe(3);
+
+    const second = await book().send({ tickets: 1 }).expect(201);
+    expect(second.body.booking.id).not.toBe(first.body.booking.id);
+    expect(second.body.booking.totalPrice).toBe(49900);
+    expect(await availableSeats()).toBe(2);
+  });
+
+  it("allows booking all remaining seats exactly once", async () => {
+    await book().send({ tickets: 5 }).expect(201);
+    expect(await availableSeats()).toBe(0);
+    await book()
+      .send({ tickets: 1 })
+      .expect(409, { error: "Not enough seats available" });
+    expect(await availableSeats()).toBe(0);
+  });
 });
