@@ -74,17 +74,28 @@ describe("POST /api/events/:id/book", () => {
       .auth(token, { type: "bearer" });
   }
 
+  async function expectNoPurchase() {
+    expect(await availableSeats()).toBe(event.availableSeats);
+    const { rows } = await pool.query(
+      "SELECT id FROM bookings WHERE event_id = $1",
+      [event.id],
+    );
+    expect(rows).toEqual([]);
+  }
+
   it("rejects unauthenticated booking requests", async () => {
     await request(app)
       .post(`/api/events/${event.id}/book`)
       .send({ tickets: 2 })
       .expect(401, { error: "Authentication required" });
+    await expectNoPurchase();
   });
 
   it("rejects malformed event IDs", async () => {
     await book("invalid")
       .send({ tickets: 1 })
       .expect(400, { error: "Invalid event ID" });
+    await expectNoPurchase();
   });
 
   it.each([
@@ -99,6 +110,7 @@ describe("POST /api/events/:id/book", () => {
     await book()
       .send(body)
       .expect(400, { error: "Tickets must be a positive integer" });
+    await expectNoPurchase();
   });
 
   it.each(["userId", "eventId", "totalPrice", "ticketPrice", "status"])(
@@ -107,6 +119,7 @@ describe("POST /api/events/:id/book", () => {
       await book()
         .send({ tickets: 1, [key]: "override" })
         .expect(400);
+      await expectNoPurchase();
     },
   );
 
@@ -114,6 +127,7 @@ describe("POST /api/events/:id/book", () => {
     await book(randomUUID())
       .send({ tickets: 1 })
       .expect(404, { error: "Event not found" });
+    await expectNoPurchase();
   });
 
   it("rejects deleted events", async () => {
@@ -121,7 +135,7 @@ describe("POST /api/events/:id/book", () => {
       event.id,
     ]);
     await book().send({ tickets: 1 }).expect(404, { error: "Event not found" });
-    expect(await availableSeats()).toBe(5);
+    await expectNoPurchase();
   });
 
   it("rejects events that have started", async () => {
@@ -131,14 +145,14 @@ describe("POST /api/events/:id/book", () => {
     await book()
       .send({ tickets: 1 })
       .expect(409, { error: "Cannot book an event that has already started" });
-    expect(await availableSeats()).toBe(5);
+    await expectNoPurchase();
   });
 
   it("rejects requests exceeding available seats", async () => {
     await book()
       .send({ tickets: 6 })
       .expect(409, { error: "Not enough seats available" });
-    expect(await availableSeats()).toBe(5);
+    await expectNoPurchase();
   });
 
   it("confirms tickets for the authenticated user at the stored price", async () => {
@@ -197,12 +211,7 @@ describe("POST /api/events/:id/book", () => {
   it("rolls back the seat deduction if the booking insert fails", async () => {
     // A valid token for a missing user violates the booking foreign key.
     await book(event.id, randomUUID()).send({ tickets: 2 }).expect(500);
-    expect(await availableSeats()).toBe(5);
-    const { rows } = await pool.query(
-      "SELECT id FROM bookings WHERE event_id = $1",
-      [event.id],
-    );
-    expect(rows).toEqual([]);
+    await expectNoPurchase();
   });
 
   it("prevents concurrent purchases from overselling an event", async () => {
