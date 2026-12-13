@@ -3,13 +3,13 @@ import { registerSchema } from "@/modules/auth/auth.model";
 import { pool } from "./pool";
 
 async function seedAdmin() {
-  const { ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_NAME } = process.env;
-  if (!ADMIN_USERNAME || !ADMIN_PASSWORD || !ADMIN_NAME) {
-    throw new Error("ADMIN_USERNAME, ADMIN_PASSWORD, and ADMIN_NAME must be set");
+  const { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD || !ADMIN_NAME) {
+    throw new Error("ADMIN_EMAIL, ADMIN_PASSWORD, and ADMIN_NAME must be set");
   }
 
   const result = registerSchema.safeParse({
-    email: ADMIN_USERNAME,
+    email: ADMIN_EMAIL,
     password: ADMIN_PASSWORD,
     name: ADMIN_NAME,
   });
