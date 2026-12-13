@@ -135,7 +135,7 @@ export async function cancelBooking(bookingId: string, userId: string) {
       status: string;
     }>(
       `SELECT user_id, event_id, status FROM bookings
-       WHERE id = $1`,
+       WHERE id = $1 FOR UPDATE`,
       [bookingId],
     );
     const booking = rows[0];
@@ -144,8 +144,10 @@ export async function cancelBooking(bookingId: string, userId: string) {
     if (booking.status === "cancelled") return "cancelled";
 
     const event = await client.query<{ started: boolean }>(
-      `SELECT starts_at <= clock_timestamp() AS started
-       FROM events WHERE id = $1`,
+      `WITH locked_event AS (
+         SELECT starts_at FROM events WHERE id = $1 FOR UPDATE
+       )
+       SELECT starts_at <= clock_timestamp() AS started FROM locked_event`,
       [booking.event_id],
     );
     if (event.rows[0].started) return "started";

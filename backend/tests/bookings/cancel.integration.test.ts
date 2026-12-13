@@ -122,18 +122,29 @@ describe("POST /api/bookings/:id/cancel", () => {
     });
   });
 
+  async function expectUnchanged() {
+    expect(await storedBooking()).toMatchObject({
+      status: "confirmed",
+      cancelled_at: null,
+      available_seats: 8,
+    });
+  }
+
   it("requires authentication", async () => {
     await request(app)
       .post(`/api/bookings/${bookingId}/cancel`)
       .expect(401, { error: "Authentication required" });
+    await expectUnchanged();
   });
 
   it("rejects invalid booking IDs", async () => {
     await cancel("invalid").expect(400, { error: "Invalid booking ID" });
+    await expectUnchanged();
   });
 
   it("rejects missing bookings", async () => {
     await cancel(randomUUID()).expect(404, { error: "Booking not found" });
+    await expectUnchanged();
   });
 
   it.each([
@@ -143,6 +154,7 @@ describe("POST /api/bookings/:id/cancel", () => {
     await cancel(bookingId, subject).expect(403, {
       error: "You cannot cancel this booking",
     });
+    await expectUnchanged();
   });
 
   it("rejects cancellation once the event starts", async () => {
@@ -152,10 +164,43 @@ describe("POST /api/bookings/:id/cancel", () => {
     await cancel().expect(409, {
       error: "Cannot cancel a booking after the event has started",
     });
+    await expectUnchanged();
   });
 
   it("rejects an already cancelled booking", async () => {
     await cancel().expect(200);
+    const cancelled = await storedBooking();
     await cancel().expect(409, { error: "Booking is already cancelled" });
+    expect(await storedBooking()).toEqual(cancelled);
+  });
+
+  it("rolls back cancellation if seat restoration fails", async () => {
+    // Restoring two seats would overflow the PostgreSQL integer column.
+    await pool.query(
+      "UPDATE events SET available_seats = 2147483647 WHERE id = $1",
+      [eventId],
+    );
+    const confirmed = await storedBooking();
+    await cancel().expect(500);
+    expect(await storedBooking()).toEqual(confirmed);
+  });
+
+  it("restores seats only once when cancellations race", async () => {
+    await Promise.all(Array.from({ length: 8 }, () => pool.query("SELECT 1")));
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, () => cancel()),
+    );
+    const successful = responses.filter((response) => response.status === 200);
+    expect(successful).toHaveLength(1);
+    for (const response of responses) {
+      if (response.status === 200) continue;
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({ error: "Booking is already cancelled" });
+    }
+    expect(await storedBooking()).toMatchObject({
+      status: "cancelled",
+      cancelled_at: new Date(successful[0].body.booking.cancelledAt),
+      available_seats: 10,
+    });
   });
 });
