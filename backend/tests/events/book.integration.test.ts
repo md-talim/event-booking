@@ -204,4 +204,28 @@ describe("POST /api/events/:id/book", () => {
     );
     expect(rows).toEqual([]);
   });
+
+  it("prevents concurrent purchases from overselling an event", async () => {
+    // Open connections first so the requests race on the same event.
+    await Promise.all(Array.from({ length: 8 }, () => pool.query("SELECT 1")));
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, () => book().send({ tickets: 4 })),
+    );
+
+    expect(
+      responses.filter((response) => response.status === 201),
+    ).toHaveLength(1);
+    const rejected = responses.filter((response) => response.status !== 201);
+    for (const response of rejected) {
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({ error: "Not enough seats available" });
+    }
+
+    expect(await availableSeats()).toBe(1);
+    const { rows } = await pool.query(
+      "SELECT ticket_count FROM bookings WHERE event_id = $1",
+      [event.id],
+    );
+    expect(rows).toEqual([{ ticket_count: 4 }]);
+  });
 });
