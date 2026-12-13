@@ -3,6 +3,7 @@ import {
   createAuthenticate,
   requireAdmin,
 } from "@/modules/auth/auth.middleware";
+import { bookTicketsSchema } from "@/modules/bookings/bookings.model";
 import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import {
@@ -21,7 +22,25 @@ import {
 
 const eventsRouter = Router();
 
-eventsRouter.post("/:id/book", createAuthenticate("Authentication required"));
+eventsRouter.post(
+  "/:id/book",
+  createAuthenticate("Authentication required"),
+  (req, res, next) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (!id.success) {
+      res.status(400).json({ error: "Invalid event ID" });
+      return;
+    }
+
+    const result = bookTicketsSchema.safeParse(req.body);
+    if (!result.success) {
+      res.status(400).json({ error: "Tickets must be a positive integer" });
+      return;
+    }
+
+    next();
+  },
+);
 
 eventsRouter.get("/", authenticate, async (_req, res) => {
   const events = await listUpcomingEvents();
