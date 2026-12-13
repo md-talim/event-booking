@@ -44,6 +44,7 @@ function Probe() {
 
 function setup(path = "/login") {
   vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockImplementation(async () => Response.json({ events: [] }));
   vi.stubEnv("VITE_API_URL", "/api");
   const client = new QueryClient();
   render(

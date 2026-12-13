@@ -1,41 +1,71 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { EventCard, type EventSummary } from "./EventCard";
+import { EventFilters } from "./EventFilters";
+
 export function EventsPage() {
+  const [search, setSearch] = useState("");
   return (
-    <>
-      <h1>Discover events</h1>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1080 240"
-        preserveAspectRatio="xMidYMid slice"
-        className="mt-8 h-40 w-full rounded-2xl bg-mint text-primary sm:mt-12 sm:h-auto"
+    <section className="sm:-mt-5">
+      <h1 className="text-[clamp(2.25rem,5vw,4rem)]">Discover events</h1>
+      <EventFilters search={search} onApply={setSearch} />
+      <EventResults search={search} />
+    </section>
+  );
+}
+
+function EventResults({ search }: { search: string }) {
+  const { authenticatedRequest } = useAuth();
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: ["events", search],
+    queryFn: ({ signal }) =>
+      authenticatedRequest<{ events: EventSummary[] }>(
+        search ? "/events/search?" + search : "/events",
+        { signal },
+      ),
+    retry: false,
+  });
+
+  if (isPending) return <p role="status">Loading events…</p>;
+
+  if (error)
+    return (
+      <div role="alert" className="rounded-2xl bg-mint p-6">
+        <p>Couldn’t load events. {error.message}</p>
+        <button
+          className="mt-3 cursor-pointer font-bold underline"
+          onClick={() => refetch()}
+        >
+          Retry
+        </button>
+      </div>
+    );
+
+  if (!data.events.length)
+    return (
+      <div
+        role="status"
+        className="rounded-2xl bg-mint px-5 py-12 text-center text-primary"
       >
-        {/* Arched stage and crossed spotlights */}
-        <path fill="currentColor" d="M300 240a240 240 0 0 1 480 0Z" />
-        <path className="fill-accent" d="M390 0h38l240 240H510z" />
-        <path className="fill-mint" d="M652 0h38L570 240H412z" />
-        <circle cx="540" cy="174" r="48" fill="currentColor" />
-        <path
-          className="fill-accent"
-          d="M540 138Q543 171 576 174Q543 177 540 210Q537 177 504 174Q537 171 540 138"
-        />
-        {/* Stepped seating */}
-        {[0, 1].map((side) => (
-          <g
-            key={side}
-            transform={side ? "translate(1080 0) scale(-1 1)" : undefined}
-          >
-            <circle cx="92" cy="64" r="92" className="fill-accent" />
-            <path fill="currentColor" d="M0 54h84v46h84v46h84v46h84v48H0Z" />
-            {[0, 1, 2, 3].map((i) => (
-              <path
-                key={i}
-                d={`M0 ${76 + i * 46}h${84 * (i + 1)}`}
-                className="stroke-mint"
-                strokeWidth="2"
-              />
-            ))}
-          </g>
-        ))}
-      </svg>
-    </>
+        <h2 className="font-display text-3xl">
+          {search ? "No matching events" : "No upcoming events"}
+        </h2>
+        <p className="mt-2">
+          {search
+            ? "Try different filters or clear them to see all events."
+            : "Check back later for new dates."}
+        </p>
+      </div>
+    );
+
+  return (
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {data.events.map((event) => (
+        <li className="min-w-0" key={event.id}>
+          <EventCard event={event} />
+        </li>
+      ))}
+    </ul>
   );
 }

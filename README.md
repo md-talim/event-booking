@@ -13,7 +13,8 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] Ticket booking and cancellation
 - [x] React frontend setup and design foundation
 - [x] Frontend registration, login and role-based navigation
-- [ ] Event discovery, booking and admin management screens
+- [x] Event discovery and search
+- [ ] Booking and admin management screens
 
 ## Getting started
 
@@ -57,8 +58,11 @@ sign in at `/login`. Sessions live in memory and end on refresh, logout, token
 expiry or a protected request returning 401. Use `useAuth().authenticatedRequest`
 for protected API calls. The server checks permissions on each request.
 
-Signed-in users can visit `/events`. Admins can also access `/admin/events`.
-These routes currently provide the page shells only.
+Signed-in users can browse upcoming events at `/events`. Search by name or
+expand Filters for venue, category, dates and prices. Dates use the browser’s
+local time zone and include the entire selected end day. Enter prices in
+rupees with up to two decimal places. Booking is pending implementation.
+Admins can also access the page shell at `/admin/events`.
 
 The client defaults to `/api`. Vite proxies that path to
 `http://localhost:3000` during development. To override the API base, copy
