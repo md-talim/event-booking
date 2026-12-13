@@ -198,6 +198,13 @@ Copy the `token` from the login response for the [search example](#search-events
 
 ### Run the tests
 
+[GitHub Actions](.github/workflows/tests.yml) runs the frontend and backend
+test suites in parallel on every push and pull request. The backend job
+starts a fresh PostgreSQL 17 service and applies migrations before running
+unit and integration tests. No seed data or repository secrets are required.
+
+Run the frontend tests locally with `npm run test:frontend`.
+
 Integration tests use a separate PostgreSQL database on port 5433. It runs in memory, so rerun the migration each time you restart the test container.
 
 ```sh
