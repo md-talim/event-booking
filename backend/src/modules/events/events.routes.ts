@@ -1,7 +1,7 @@
 import { authenticate, requireAdmin } from "@/modules/auth/auth.middleware";
 import { Router } from "express";
 import { createEventSchema } from "./events.model";
-import { insertEvent } from "./events.repository";
+import { DuplicateEventCodeError, insertEvent } from "./events.repository";
 
 const eventsRouter = Router();
 
@@ -12,13 +12,17 @@ eventsRouter.post("/", authenticate, requireAdmin, async (req, res) => {
     return;
   }
 
-  const event = await insertEvent(result.data);
-  if (!event) {
-    res.status(409).json({ error: "Event code already exists" });
-    return;
-  }
+  try {
+    const event = await insertEvent(result.data);
+    res.status(201).json({ event });
+  } catch (error) {
+    if (error instanceof DuplicateEventCodeError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
 
-  res.status(201).json({ event });
+    throw error;
+  }
 });
 
 export { eventsRouter };
