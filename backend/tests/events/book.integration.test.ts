@@ -44,7 +44,9 @@ describe("POST /api/events/:id/book", () => {
   });
 
   afterEach(async () => {
-    if (event) await pool.query("DELETE FROM events WHERE id = $1", [event.id]);
+    if (!event) return;
+    await pool.query("DELETE FROM bookings WHERE event_id = $1", [event.id]);
+    await pool.query("DELETE FROM events WHERE id = $1", [event.id]);
   });
 
   afterAll(async () => {
@@ -137,5 +139,39 @@ describe("POST /api/events/:id/book", () => {
       .send({ tickets: 6 })
       .expect(409, { error: "Not enough seats available" });
     expect(await availableSeats()).toBe(5);
+  });
+
+  it("confirms tickets for the authenticated user at the stored price", async () => {
+    const { body } = await book().send({ tickets: 2 }).expect(201);
+    expect(body).toEqual({
+      booking: {
+        id: expect.any(String),
+        userId,
+        eventId: event.id,
+        tickets: 2,
+        totalPrice: 99800,
+        status: "confirmed",
+        bookedAt: expect.any(String),
+        cancelledAt: null,
+      },
+    });
+
+    const { rows } = await pool.query(
+      "SELECT * FROM bookings WHERE event_id = $1",
+      [event.id],
+    );
+    expect(rows).toEqual([
+      {
+        id: body.booking.id,
+        user_id: userId,
+        event_id: event.id,
+        ticket_count: 2,
+        total_price: "99800",
+        status: "confirmed",
+        booked_at: new Date(body.booking.bookedAt),
+        cancelled_at: null,
+      },
+    ]);
+    expect(rows[0].booked_at.toISOString()).toBe(body.booking.bookedAt);
   });
 });
