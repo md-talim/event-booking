@@ -1,0 +1,28 @@
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/fraunces";
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #064d43;
+  --color-accent: #d0fa79;
+  --color-mint: #e7f5ed;
+  --color-background: #f8faf2;
+  --color-ink: #14251e;
+  --color-surface: #ffffff;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-ink font-sans;
+  }
+  h1 {
+    @apply font-display font-medium leading-tight tracking-tight text-primary;
+    font-size: clamp(2.25rem, 7vw, 5.5rem);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 4px;
+  }
+}

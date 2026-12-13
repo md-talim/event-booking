@@ -11,7 +11,8 @@ A full-stack event ticket booking system built as part of the Incubyte Software 
 - [x] Authentication and admin authorization middleware
 - [x] Event management and search
 - [x] Ticket booking and cancellation
-- [ ] React frontend
+- [x] React frontend setup and design foundation
+- [ ] Authentication and event booking screens
 
 ## Getting started
 
@@ -39,6 +40,35 @@ Apply the migrations and start the API at `http://localhost:3000`.
 npm run db:migrate
 npm run dev
 ```
+
+### Start the frontend
+
+Run these commands from the repository root in a separate terminal.
+
+```sh
+npm ci --prefix frontend
+npm run dev:frontend
+```
+
+Open the URL printed by Vite (normally `http://localhost:5173`). The discovery
+shell works without a database or signed-in user. Event loading is deferred
+until authentication is available.
+
+The client defaults to `/api`. Vite proxies that path to
+`http://localhost:3000` during development. To override the API base, copy
+`frontend/.env.example` to `frontend/.env.local`, set `VITE_API_URL` including
+the API path, and restart Vite. This setting is public and embedded at build
+time. A separate API origin must allow browser requests from the frontend.
+
+```sh
+npm run test:frontend
+npm run typecheck:frontend
+npm run build:frontend
+```
+
+Serve `frontend/dist` at the site root. With the default API base, forward
+`/api/*` to Express without stripping the prefix. Fall back to `index.html`
+for client routes such as `/events` so direct visits and refreshes work.
 
 ### Get a token
 
